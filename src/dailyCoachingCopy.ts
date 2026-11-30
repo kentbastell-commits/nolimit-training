@@ -1,5 +1,6 @@
 export const dailyCoachingCopy = {
   en: {
+    builderExerciseHistoryError: "Could not load this athlete’s exercise history.", builderExerciseHistoryOlder: "Show older sessions", builderExerciseHistoryResult: "Result",
     dailyCoachFeedback: "Coach reply", dailySendReply: "Send reply", dailySending: "Sending…", dailyWriteReply: "Write a reply to your athlete…", dailyReviewReply: "Review & reply →",
     dailyLastPerformed: "Last performed", dailyNoExerciseHistory: "No earlier result for this exercise.", dailyLoggedFacts: "Recorded results — reference for your prescription.", dailySet: "Set {{count}}", dailyActualReps: "{{value}} reps", dailyActualLoad: "Load {{value}}", dailyActualTime: "{{value}} sec", dailyActualDistance: "Distance {{value}}", dailyLeft: "Left", dailyRight: "Right",
     dailyReview: "Review", dailyReviewIntro: "Reply, review training, and plan what comes next.", dailyRefresh: "Refresh", dailyRefreshing: "Refreshing…",
@@ -15,6 +16,7 @@ export const dailyCoachingCopy = {
     dailyKind_message: "Waiting for a reply", dailyKind_comment: "Workout comment", dailyKind_checkin: "Check-in to review", dailyKind_video: "Technique video", dailyKind_submission: "Form / test submission", dailyKind_workout: "Completed workout", dailyKind_coverage: "Programming coverage", dailyKind_missed: "Missed session follow-up", dailyKind_order: "Order follow-up", dailyKind_enquiry: "Training enquiry",
   },
   zh: {
+    builderExerciseHistoryError: "无法加载此学员的动作历史。", builderExerciseHistoryOlder: "显示更早的训练", builderExerciseHistoryResult: "训练结果",
     dailyCoachFeedback: "教练回复", dailySendReply: "发送回复", dailySending: "正在发送…", dailyWriteReply: "给学员写回复…", dailyReviewReply: "查看并回复 →",
     dailyLastPerformed: "上次完成情况", dailyNoExerciseHistory: "此动作暂无历史记录。", dailyLoggedFacts: "以下为已记录的训练结果，可用于参考安排。", dailySet: "第 {{count}} 组", dailyActualReps: "{{value}} 次", dailyActualLoad: "负重 {{value}}", dailyActualTime: "{{value}} 秒", dailyActualDistance: "距离 {{value}}", dailyLeft: "左侧", dailyRight: "右侧",
     dailyReview: "待处理", dailyReviewIntro: "回复反馈、回顾训练，并安排下一步。", dailyRefresh: "刷新", dailyRefreshing: "正在刷新…",

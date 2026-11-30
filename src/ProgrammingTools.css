@@ -13,3 +13,11 @@
 @media(max-width:600px){.programmingSheetBody{padding:16px}.programmingSheet>header{padding:12px 16px}.programmingSheet h2{font-size:20px}.sharedPrescription .builderSetPrescriptionBlock{width:100%;min-width:0}}
 
 .weekProgressSession h3{margin:24px 0 8px;font-size:17px}.weekProgressExercise{border:1px solid #dedbd3;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere}.weekProgressLoads{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}.weekProgressLoads dt{font-size:12px;color:#655f55}.weekProgressLoads dd{margin:4px 0;font-size:16px;font-weight:700}.weekProgressExercise summary{min-height:44px;padding:12px 0;cursor:pointer;font-size:13px}.weekProgressTable{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}.weekProgressTable th,.weekProgressTable td{text-align:left;vertical-align:top;padding:8px 4px;border-bottom:1px solid #dedbd3;overflow-wrap:anywhere}.weekProgressTable th:first-child{width:15%}.weekProgressSave{position:sticky;bottom:-16px;background:#fffdf8;padding:12px 0 max(12px,env(safe-area-inset-bottom));border-top:1px solid #dedbd3}.weekProgressSave .goldButton{width:100%;justify-content:center}
+.builderHistoryExercise { margin: 0 0 6px; overflow-wrap: anywhere; }
+.builderHistoryClient { margin: 0 0 16px; color: #655f55; }
+.builderHistorySession { margin: 10px 0; border: 1px solid #dedbd3; border-radius: 8px; padding: 0 12px; }
+.builderHistorySession summary { padding: 12px 0; min-height: 44px; box-sizing: border-box; cursor: pointer; font-weight: 600; }
+.builderHistoryTable { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.builderHistoryTable th, .builderHistoryTable td { text-align: start; padding: 8px 4px; vertical-align: top; border-top: 1px solid #dedbd3; overflow-wrap: anywhere; }
+.builderHistoryTable th:first-child { width: 18%; }
+.builderHistoryMore { margin-top: 8px; }

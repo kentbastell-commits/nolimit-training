@@ -6,6 +6,7 @@ import { SaveCalendarDraftButton } from "./CalendarDraftControls";
 import "./CoachBuilderPage.css";
 import ExercisePrescriptionEditor from "./ExercisePrescriptionEditor";
 import ProgrammingBlocks from "./ProgrammingBlocks";
+import BuilderExerciseHistory from "./BuilderExerciseHistory";
 import WeekCopySheet from "./WeekCopySheet";
 import AthletePrescriptionHistory, { useAthletePrescriptionHistory } from "./AthletePrescriptionHistory";
 import { isCardioCategory } from "./appCore";
@@ -14,7 +15,7 @@ import CoachProgramsLanding from "./CoachProgramsLanding";
 import ProgramDetailPanel from "./ProgramDetailPanel";
 import PortalToApp from "./PortalToApp";
 import { Activity, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeftRight, ClipboardList, Copy, Dumbbell, Feather, Film, GripVertical, HeartPulse, Link2, MoreVertical, Pencil, Plus, RefreshCw, Save, Shuffle, Tag, Target, Trash2, Trophy, X } from "lucide-react";
-import type { ProgramSession } from "./appCore";
+import type { ProgramExercise, ProgramSession } from "./appCore";
 import { getWorkoutColorClass, glanceRepsToken, exercisePrescription } from "./appCore";
 import { useTranslation } from "react-i18next";
 
@@ -73,6 +74,7 @@ export default function CoachBuilderPage({
   editingCalendarDraft = false,
   calendarBuilderContext,
   historyClientCode = "",
+  historyAssignmentId = "",
   builderScope,
   accessoryTargetIndex,
   copiedSession,
@@ -342,6 +344,12 @@ export default function CoachBuilderPage({
   const renderBlockActions = () => <div className="builderBlockActions"><button type="button" className="outlineButton" onClick={() => setBlocksOpen(true)}><Copy size={16} /> {i18n.language.startsWith("zh") ? "训练模块" : "Exercise blocks"}</button></div>;
   const renderPrescription = (exercise: any, index: number) => <ExercisePrescriptionEditor exercise={exercise} update={(key, value) => updateProgramExercise(index, key, value)} table={renderSetPrescriptionTable(exercise, index)} percent={usePercentExerciseIndexes.has(index)} togglePercent={() => toggleUsePercent(index)} alternates={renderAlternateExerciseEditor(exercise, index)} />;
   const prescriptionHistory = useAthletePrescriptionHistory(historyClientCode);
+  const historyDate = calendarBuilderContext?.date || "";
+  const historyScope = JSON.stringify([historyClientCode, historyDate, historyAssignmentId]);
+  const [historySelection, setHistorySelection] = useState<{ exercise: ProgramExercise; index: number; scope: string } | null>(null);
+  const mobileMenuTrigger = useRef<HTMLButtonElement | null>(null);
+  const openExerciseHistory = (exercise: ProgramExercise, index: number) =>
+    setHistorySelection({ exercise, index, scope: historyScope });
   const [focusedExerciseIndex, setFocusedExerciseIndex] = useState<number | null>(null);
   const [mobileLibraryPanel, setMobileLibraryPanel] = useState("exercises");
   const [mobileExpandedExercise, setMobileExpandedExercise] = useState<number | null>(null);
@@ -606,6 +614,10 @@ export default function CoachBuilderPage({
   };
   return (
     <>
+      {historyClientCode && historySelection?.scope === historyScope && selectedProgramExercises[historySelection.index] === historySelection.exercise &&
+        <BuilderExerciseHistory exercise={historySelection.exercise} clientName={calendarBuilderContext?.clientName}
+          date={historyDate} assignmentId={historyAssignmentId} history={prescriptionHistory}
+          close={() => setHistorySelection(null)} />}
       {blocksOpen && <ProgrammingBlocks exercises={selectedProgramExercises} insert={insertProgrammingBlock} close={() => setBlocksOpen(false)} />}
       {weekDupMenu !== null && <WeekCopySheet week={weekDupMenu} count={Number(programDurationWeeks) || 1} sessions={weekCopySessions} clientCode={historyClientCode} copy={duplicateWeek} close={() => setWeekDupMenu(null)} />}
               <>
@@ -2687,7 +2699,7 @@ export default function CoachBuilderPage({
                                       <strong>{exercise.exerciseName}</strong>
                                       <small>{exercise.sectionName || "Main"}</small>
                                     </div>
-                                    {renderBuilderExerciseOptionsMenu(exercise, index)}
+                                    {renderBuilderExerciseOptionsMenu(exercise, index, historyClientCode ? () => openExerciseHistory(exercise, index) : undefined)}
                                   </div>
 
                                   <AthletePrescriptionHistory exercise={exercise} history={prescriptionHistory} date={calendarBuilderContext?.date || ""} />
@@ -3260,7 +3272,10 @@ export default function CoachBuilderPage({
                                         <button
                                           className="mbCardMenuBtn"
                                           aria-label={t("polishExerciseOptionsb4ed")}
-                                          onClick={() => setMobileMenuIndex(index)}
+                                          onClick={event => {
+                                            mobileMenuTrigger.current = event.currentTarget;
+                                            setMobileMenuIndex(index);
+                                          }}
                                         >
                                           <MoreVertical size={18} />
                                         </button>
@@ -3732,6 +3747,14 @@ export default function CoachBuilderPage({
                             <div className="mobileSheetHandle" />
                             <h3 className="mobileOptionsTitle">{t("polishExerciseOptionsb4ed")}</h3>
                             <div className="mobileOptionsGrid">
+                              {historyClientCode && <button type="button" onClick={() => {
+                                mobileMenuTrigger.current?.focus();
+                                setMobileMenuIndex(null);
+                                openExerciseHistory(selectedProgramExercises[mobileMenuIndex], mobileMenuIndex);
+                              }}>
+                                <span className="mbOptIcon"><ClipboardList size={22} /></span>
+                                {t("exerciseHistory")}
+                              </button>}
                               {/* "Details" (the per-set % / tempo table) moved
                                   to an inline link on the card — this slot now
                                   swaps the movement, keeping the prescription. */}

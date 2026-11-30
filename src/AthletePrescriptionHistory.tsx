@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { coachingDate } from "./coachingReview";
 import { coachingToday } from "./coachingCalendar";
 export function useAthletePrescriptionHistory(clientCode: string) {
+  const [request, setRequest] = useState(0);
   const [state, setState] = useState<{ client: string; logs: any[]; loading: boolean; error: boolean }>({ client: "", logs: [], loading: false, error: false });
   useEffect(() => {
     if (!clientCode) return;
@@ -14,8 +15,9 @@ export function useAthletePrescriptionHistory(clientCode: string) {
     }).then(data => { if (!cancelled) setState({ client: clientCode, logs: data.logs || [], loading: false, error: false }); })
       .catch(() => { if (!cancelled) setState({ client: clientCode, logs: [], loading: false, error: true }); });
     return () => { cancelled = true; };
-  }, [clientCode]);
-  return state.client === clientCode ? state : { client: clientCode, logs: [], loading: !!clientCode, error: false };
+  }, [clientCode, request]);
+  const current = state.client === clientCode ? state : { client: clientCode, logs: [], loading: !!clientCode, error: false };
+  return { ...current, retry: () => setRequest(n => n + 1) };
 }
 export function previousExerciseSets(exercise: any, logs: any[], before: string) {
   const name = (n: string) => String(n || "").replace(/ - (Left|Right)$/, "").trim().toLowerCase();

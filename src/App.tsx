@@ -10646,7 +10646,8 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
 
   const renderBuilderExerciseOptionsMenu = (
     exercise: ProgramExercise,
-    index: number
+    index: number,
+    openExerciseHistory?: () => void,
   ) => (
     <div className="builderExerciseOptions">
       <button
@@ -10670,6 +10671,15 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
 
       {builderExerciseOptionsIndex === index && (
         <div className="builderExerciseOptionsMenu">
+          {openExerciseHistory && <button type="button" onClick={event => {
+            event.stopPropagation();
+            event.currentTarget.closest(".builderExerciseOptions")?.querySelector<HTMLButtonElement>(".builderExerciseOptionsButton")?.focus();
+            setBuilderExerciseOptionsIndex(null);
+            openExerciseHistory();
+          }}>
+            <ClipboardList size={16} />
+            {t("exerciseHistory")}
+          </button>}
           <button
             type="button"
             onClick={(event) => {
@@ -21248,7 +21258,10 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                 onSessionHistory={assignedSessionEdit ? () => setSessionVersionHistoryOpen(true) : undefined}
                 editingCalendarDraft={Boolean(assignedSessionEdit?.isDraft)}
                 calendarBuilderContext={calendarBuilderContext}
-                historyClientCode={assignedSessionEdit?.clientId || (programBuiltForMode === "client" ? programBuiltForClient : "")}
+                historyClientCode={assignedSessionEdit?.clientId ||
+                  (oneOffAssignTarget && (clients.find(client => client.id === oneOffAssignTarget.clientRecordId)?.clientCode || oneOffAssignTarget.clientRecordId)) ||
+                  (programBuiltForMode === "client" ? (clients.find(client => client.id === programBuiltForClient)?.clientCode || programBuiltForClient) : "")}
+                historyAssignmentId={assignedSessionEdit?.assignedWorkoutId || ""}
                 builderScope={builderScope}
                 setLatestBuilderExerciseIndex={setLatestBuilderExerciseIndex}
                 scrollLatestBuilderExerciseIntoView={

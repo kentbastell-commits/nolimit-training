@@ -31,6 +31,8 @@ export async function listAllLogs(clientId = "", clientCode = "", assignedWorkou
     (r: Row): LogDTO => ({
       recordId: r.logId,
       exerciseId: str(r.exerciseId),
+      exerciseOrder: r.exerciseOrder || 0,
+      loggedAt: r.createdAt || r.date || 0,
       assignedWorkoutId: str(r.assignedWorkoutId), completed: r.completed !== false, athleteNotes: str(r.athleteNotes),
       clientId: str(r.clientId),
       // Prefer the stored plain-text code; client_id already holds the
@@ -52,7 +54,7 @@ export async function listAllLogs(clientId = "", clientCode = "", assignedWorkou
       ...(assignedWorkoutId ? {
         exerciseNameCn: chineseNames.get(savedName(r.exerciseName)) || "",
         assignedWorkoutId: str(r.assignedWorkoutId), completed: r.completed !== false,
-        exerciseOrder: r.exerciseOrder || 0, prescribedSets: str(r.prescribedSets),
+        prescribedSets: str(r.prescribedSets),
         actualRpe: str(r.actualRpe), actualRir: str(r.actualRir), athleteNotes: str(r.athleteNotes),
       } : {}),
     })

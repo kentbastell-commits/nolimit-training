@@ -218,6 +218,7 @@ export type LogDTO = {
   assignedWorkoutId?: string;
   completed?: boolean;
   exerciseOrder?: number;
+  loggedAt?: number;
   prescribedSets?: string;
   actualRpe?: string;
   actualRir?: string;
