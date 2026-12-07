@@ -10,6 +10,7 @@ import {
 import { makeVerifiedPhoneToken, resolveMiniPhoneNumber, verifyPhoneToken } from "../server/wechat/miniPhone.ts";
 import { verifyInviteToken } from "../server/wechat/invite.ts";
 import { ensureIntakeOnSignup } from "../server/db/pg/coachingJourney.ts";
+import { redeemWechatSignupInvite } from "../server/db/pg/wechatSignupInvites.ts";
 import { allowAthleteLogin, athleteSessionsRequired, issueAthleteSession, sameOriginRequest } from "../server/athleteAuth.ts";
 
 // Mini program WeChat auth.
@@ -50,6 +51,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
     const openid = String(session.openid);
+
+    if (typeof invite === "string" && invite.startsWith("i.s.")) {
+      const typedName = typeof name === "string" ? name.trim().replace(/\s+/g, " ").slice(0, 60) : "";
+      const claim = await redeemWechatSignupInvite(invite, openid, typedName);
+      if ("error" in claim) {
+        return claim.error === "needsName"
+          ? res.status(400).json({ error: "Enter your name to create your account" })
+          : res.status(410).json({ error: "Invite expired or already used" });
+      }
+      await ensureIntakeOnSignup(claim.clientId).catch(() => {});
+      return res.status(200).json({ success: true, ...await issueAthleteSession(req, res, claim.clientId, "wechat"),
+        bound: true, invited: true, created: claim.created });
+    }
 
     // Self-serve sign-up / login with WeChat's OWN verified phone number
     // (`<button open-type="getPhoneNumber">` → one-time phoneCode). Ownership

@@ -22463,6 +22463,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
         {showAddClientModal && (
           <AddClientModal
             t={t}
+            isChinese={paceZh}
             activeCoaches={activeCoaches}
             closeClientForm={closeClientForm}
             editingClient={editingClient}

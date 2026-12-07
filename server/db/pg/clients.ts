@@ -112,7 +112,11 @@ function numOrNull(value: unknown) {
 // Mint the next sequential CL-XXXX code from what's already in the table.
 // (Feishu used a random 4-digit code; on Postgres client_id is the PRIMARY KEY,
 // so a random pick could collide — sequential max+1 is collision-free.)
-async function mintClientId(executor: DbExecutor): Promise<string> {
+export async function lockClientIdAllocation(executor: DbExecutor): Promise<void> {
+  await executor.execute(sql`select pg_advisory_xact_lock(hashtextextended('client-code-allocation', 0))`);
+}
+
+export async function mintClientId(executor: DbExecutor): Promise<string> {
   const rows = await executor.select({ clientId: clients.clientId }).from(clients);
   let max = 0;
   for (const r of rows) {
@@ -161,7 +165,7 @@ export async function createClient(i: CreateClientInput): Promise<WriteResult> {
       if (!clientId) {
         // max+1 is only collision-free when allocation and insertion share
         // a lock; simultaneous public signups used to lose one with a 500.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('client-code-allocation', 0))`);
+        await lockClientIdAllocation(tx);
         clientId = await mintClientId(tx);
         values.clientId = clientId;
       }
@@ -367,8 +371,8 @@ export async function findClientByPhone(
   return rows[0].clientId;
 }
 
-export async function findClientByOpenid(openid: string): Promise<string> {
-  const rows = await db
+export async function findClientByOpenid(openid: string, executor: DbExecutor = db): Promise<string> {
+  const rows = await executor
     .select({ clientId: clients.clientId })
     .from(clients)
     .where(eq(clients.wechatOpenid, String(openid)))

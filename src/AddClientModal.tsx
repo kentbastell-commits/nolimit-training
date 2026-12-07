@@ -1,8 +1,10 @@
 // Extracted from App.tsx (monolith split) — JSX verbatim; props threaded.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import ClientSignupInvite from "./ClientSignupInvite";
 
 export default function AddClientModal({
   t,
+  isChinese,
   activeCoaches,
   closeClientForm,
   editingClient,
@@ -32,6 +34,8 @@ export default function AddClientModal({
                   x
                 </button>
               </div>
+
+              {!editingClient && <ClientSignupInvite isChinese={isChinese} />}
 
               <div className="clientFormGrid">
                 <label>

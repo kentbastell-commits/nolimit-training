@@ -4,6 +4,8 @@
 // open is a one-tap login. WeChat's HTTP endpoints are stubbed.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import handler from "../../../api/wxAuth.ts";
+import inviteHandler from "../../../api/clientInvite.ts";
+import { issueWechatSignupInvite } from "../../../server/db/pg/wechatSignupInvites.ts";
 import { createClient } from "../../../server/db/repositories/clients.ts";
 import { resetMiniAccessTokenCache } from "../../../server/wechat/miniPhone.ts";
 import { makeInviteToken } from "../../../server/wechat/invite.ts";
@@ -39,6 +41,83 @@ afterAll(async () => {
 });
 
 describe("wxAuth sign-up with a WeChat-verified phone", () => {
+  it("issues a free signup code only for a coach and creates one client when claimed", async () => {
+    vi.stubEnv("COACH_ACCESS_KEY", "coach-test-key");
+    let invite = "";
+    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+      if (input.includes("/cgi-bin/token")) return json({ access_token: "tok", expires_in: 7200 });
+      if (input.includes("/wxa/getwxacodeunlimit")) {
+        const body = JSON.parse(String(init?.body));
+        invite = body.scene;
+        expect(body.page).toBe("pages/home/index");
+        return new Response(Buffer.alloc(1100, 0xff), { headers: { "Content-Type": "image/jpeg" } });
+      }
+      throw new Error("Unexpected WeChat request");
+    }));
+    try {
+      const denied = makeRes();
+      await inviteHandler(makeReq({ method: "POST" }) as any, denied as any);
+      expect(denied.statusCode).toBe(401);
+
+      const issued = makeRes();
+      await inviteHandler(makeReq({ method: "POST", headers: { "x-coach-key": "coach-test-key" } }) as any, issued as any);
+      expect(issued.statusCode).toBe(201);
+      expect(issued.body.image).toMatch(/^data:image\/jpeg;base64,/);
+      expect(invite).toMatch(/^i\.s\.[A-Za-z0-9_-]{27}$/);
+      expect(await rows("select client_id from clients")).toEqual([]);
+
+      const claim = async (name?: string) => {
+        const res = makeRes();
+        await handler(makeReq({ method: "POST", headers: { "x-athlete-platform": "mini" }, body: { code: "jscode", invite, name } }) as any, res as any);
+        return res;
+      };
+      stubWeChat("", "openid-new");
+      expect((await claim()).statusCode).toBe(400);
+      const saved = await claim("  Test   Athlete  ");
+      expect(saved.statusCode).toBe(200);
+      expect(saved.body).toMatchObject({ invited: true, bound: true, created: true, sessionToken: expect.any(String) });
+      expect((await claim()).body).toMatchObject({ clientCode: saved.body.clientCode, created: false });
+
+      stubWeChat("", "openid-other");
+      expect((await claim("Other Athlete")).statusCode).toBe(410);
+      expect(await rows("select full_name, wechat_openid, client_type, payment_status, purchased_program_id from clients"))
+        .toEqual([{ full_name: "Test Athlete", wechat_openid: "openid-new", client_type: "Online Coaching", payment_status: null, purchased_program_id: null }]);
+      expect(await rows("select 1 from product_orders")).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("claims a signup QR once when two recipients submit concurrently", async () => {
+    let invite = "";
+    await issueWechatSignupInvite(async token => {
+      invite = token;
+      return "qr";
+    });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => json({ openid: new URL(url).searchParams.get("js_code") })));
+    const results = await Promise.all(["Test One", "Test Two"].map(async name => {
+      const res = makeRes();
+      await handler(makeReq({ method: "POST", body: { code: name, invite, name } }) as any, res as any);
+      return res.statusCode;
+    }));
+    expect(results.sort()).toEqual([200, 410]);
+    expect(await rows("select client_id from clients")).toHaveLength(1);
+  });
+
+  it("rejects an expired signup QR without creating a client", async () => {
+    let invite = "";
+    await issueWechatSignupInvite(async token => {
+      invite = token;
+      return "qr";
+    });
+    await rows("update wechat_signup_invites set expires_at=0");
+    stubWeChat("", "openid-new");
+    const res = makeRes();
+    await handler(makeReq({ method: "POST", body: { code: "jscode", invite, name: "Test Athlete" } }) as any, res as any);
+    expect(res.statusCode).toBe(410);
+    expect(await rows("select client_id from clients")).toEqual([]);
+  });
+
   it("binds and logs into the account a payment link already created for that phone", async () => {
     const made = await createClient({ name: "Zhao Yanjun", phone: "13900001111", source: "Pay link" });
     const existingCode = String((made as { recordId?: string }).recordId);

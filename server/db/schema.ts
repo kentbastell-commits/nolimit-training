@@ -238,6 +238,13 @@ export const clients = pgTable(
   ]
 );
 
+export const wechatSignupInvites = pgTable("wechat_signup_invites", {
+  tokenHash: text("token_hash").primaryKey(),
+  expiresAt: ts("expires_at").notNull(),
+  // Keep the redemption marker even if the client is later deleted.
+  redeemedClientId: text("redeemed_client_id"),
+}, (t) => [index("wechat_signup_invites_expiry_idx").on(t.expiresAt)]);
+
 /* -------------------------------------------------------------------- teams */
 // No business-code column in Feishu — PK is the Feishu record_id.
 export const teams = pgTable(
