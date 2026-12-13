@@ -156,7 +156,8 @@ data between them, never "borrow" a table ID across products.
     including other agents' dev servers. Rule: kill by PID or port only.
 12. **The plural that never fires** — i18next here is v26 (JSON v4): plural keys are
     `key_one`/`key_other`; `key_plural` silently never matches; Chinese needs only
-    `_other`.
+    `_other` at runtime, but `tests/unit/logic/i18n.test.ts` requires identical
+    en/zh key sets, so add a zh `_one` with the same text as `_other`.
 13. **The cross-base leak** — using nolimit `.env` values in kangfu code or vice
     versa "because it's the same structure". Rule: creds never cross repos (PIPL).
 14. **The blocking AI call** — making a save await a translation/draft with no
