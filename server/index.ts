@@ -62,6 +62,8 @@ import calendarSessions from "../api/calendarSessions.ts";
 import assignedSession from "../api/assignedSession.ts";
 import coachingReview, { history as coachingReviewHistory } from "../api/coachingReview.ts";
 import coachDrafts from "../api/coachDrafts.ts";
+import weeklyReports from "../api/weeklyReports.ts";
+import weeklyReportAi from "../api/weeklyReportAi.ts";
 import calendarDrafts from "../api/calendarDrafts.ts";
 import programmingBlocks from "../api/programmingBlocks.ts";
 import deleteRecord from "../api/deleteRecord.ts";
@@ -275,6 +277,8 @@ const handlers = {
   coachingReviewHistory,
   programmingBlocks,
   coachDrafts,
+  weeklyReports,
+  weeklyReportAi,
   calendarDrafts,
   deleteRecord,
   duplicateAssignedWorkout,

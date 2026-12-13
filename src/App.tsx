@@ -61,6 +61,7 @@ import {
   Timer,
   Trash2,
   Bell,
+  FileText,
   TrendingUp,
   Users,
   Shield,
@@ -241,10 +242,12 @@ const CoachOrdersPage = withSuspense(() => import("./CoachOrdersPage"));
 const CoachTeamsPage = withSuspense(() => import("./CoachTeamsPage"));
 const CoachRevenuePage = withSuspense(() => import("./CoachRevenuePage"));
 import ErrorBoundary from "./ErrorBoundary";
+import { appendCoachNote, uploadClipWithProgress } from "./coachLive";
 const CoachBuilderPage = withSuspense(() => import("./CoachBuilderPage"));
 const CoachLibraryPage = withSuspense(() => import("./CoachLibraryPage"));
 const CoachTestsPage = withSuspense(() => import("./CoachTestsPage"));
 const CoachesAdminPage = withSuspense(() => import("./CoachesAdminPage"));
+const WeeklyReportPage = withSuspense(() => import("./WeeklyReportPage"));
 const ClientWorkspace = withSuspense(() => import("./ClientWorkspace"));
 const CheckInsPage = withSuspense(() => import("./CheckInsPage"));
 const CoachStorePage = withSuspense(() => import("./CoachStorePage"));
@@ -401,6 +404,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       "Digital",
       "Tests",
       "Review",
+      "Reports",
       "Coaches",
       "Orders",
       "Revenue",
@@ -788,11 +792,67 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
   } | null>(null);
   const [formVideoBusy, setFormVideoBusy] = useState(false);
   const [formVideoSentIds, setFormVideoSentIds] = useState<string[]>([]);
+  // Coach live mode: the coach runs this athlete's session on the coach's own
+  // phone beside them. Same player the athlete uses (tick sets, one exercise
+  // at a time) plus filming and coach notes, saved as the athlete's workout.
+  // This is NOT the read-only athlete preview: it writes, with the coach key.
+  const [coachLiveMode, setCoachLiveMode] = useState(false);
+  const coachLiveRef = useRef(false);
+  coachLiveRef.current = coachLiveMode;
+  // The athlete's logging UI: shown to the athlete, or to a coach running it live.
+  const playerLogUi = isClientPortal || coachLiveMode;
+  const [formVideoPct, setFormVideoPct] = useState(0);
+  // `${workoutId}:${exerciseName}` -> the entry (clip or note) this session's
+  // later coach notes for that exercise are appended to.
+  const coachLiveEntriesRef = useRef<Record<string, { recordId: string; reply: string }>>({});
   // Deferred (arrow) — selectedClient is declared further down the component.
   const isPremiumClient = () =>
     isClientPortal &&
     /online|in-person|coaching/i.test(String(selectedClient?.clientType || ""));
+  // Coach live: the clip goes into the athlete's video history as a reference
+  // (never the review queue; the coach was there). Everything it needs is
+  // captured up front because the upload can outlive the open player.
+  const submitCoachClip = async (file: File) => {
+    const exercise = formVideoExercise;
+    const client = selectedClient;
+    const workout = selectedWorkout;
+    if (!exercise || !client) return;
+    setFormVideoBusy(true);
+    setFormVideoPct(0);
+    try {
+      const url = await uploadClipWithProgress(file, setFormVideoPct);
+      const res = await fetch("/api/formVideos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: client.clientCode || client.id,
+          clientName: client.name,
+          exerciseName: exercise.exerciseName,
+          assignedWorkoutId: workout?.assignedWorkoutId || workout?.id || "",
+          workoutName: workout ? localizedWorkoutName(workout) : "",
+          videoUrl: url,
+          reviewRequested: false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "save");
+      if (data.videoId && workout) {
+        coachLiveEntriesRef.current[`${workout.id}:${exercise.exerciseName}`] = { recordId: data.videoId, reply: "" };
+      }
+      setFormVideoSentIds((cur) => [...cur, exercise.exerciseId]);
+      notify(t("coachLiveClipSaved", { name: client.name }), "success");
+    } catch (error) {
+      console.error(error);
+      notify(t((error as Error)?.message === "stalled" ? "coachLiveClipStalled" : "coachLiveClipFailed"), "error");
+    } finally {
+      setFormVideoBusy(false);
+      setFormVideoPct(0);
+      setFormVideoExercise(null);
+      if (formVideoInputRef.current) formVideoInputRef.current.value = "";
+    }
+  };
   const submitFormVideo = async (file: File) => {
+    if (coachLiveRef.current) return submitCoachClip(file);
     if (!formVideoExercise || !selectedClient) return;
     setFormVideoBusy(true);
     try {
@@ -847,6 +907,50 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       if (formVideoInputRef.current) formVideoInputRef.current.value = "";
     }
   };
+  // Coach live: a note the coach writes beside the athlete is stored as coach
+  // feedback on that exercise (the same place athletes read video replies).
+  // It attaches to this session's clip of that exercise when one was filmed;
+  // otherwise it becomes its own entry. No push: the athlete is standing there.
+  const saveCoachLiveNote = async (exerciseName: string, text: string): Promise<boolean> => {
+    const client = selectedClient;
+    const workout = selectedWorkout;
+    if (!client || !text.trim()) return false;
+    const key = `${workout?.id || ""}:${exerciseName}`;
+    const entry = coachLiveEntriesRef.current[key];
+    setFormNoteBusy(true);
+    try {
+      const reply = appendCoachNote(entry?.reply || "", text);
+      const res = await fetch("/api/formVideos", {
+        method: entry ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          entry
+            ? { recordId: entry.recordId, coachReply: reply, status: "Reviewed", silent: true }
+            : {
+                clientId: client.clientCode || client.id,
+                clientName: client.name,
+                exerciseName,
+                assignedWorkoutId: workout?.assignedWorkoutId || workout?.id || "",
+                workoutName: workout ? localizedWorkoutName(workout) : "",
+                coachReply: reply,
+                reviewRequested: false,
+              }
+        ),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "save");
+      const recordId = entry?.recordId || data.videoId;
+      if (recordId) coachLiveEntriesRef.current[key] = { recordId, reply };
+      notify(t("coachLiveNoteSavedToast"), "success");
+      return true;
+    } catch (error) {
+      console.error(error);
+      notify(t("coachLiveNoteFailed"), "error");
+      return false;
+    } finally {
+      setFormNoteBusy(false);
+    }
+  };
   // Note to coach — rides the form-video channel (a note-only submission), so
   // it lands in the coach's review inbox next to the videos. Sent from the
   // inline per-exercise note row in the player (the old kebab-menu overlay
@@ -857,6 +961,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     text: string
   ): Promise<boolean> => {
     if (!selectedClient || !text.trim()) return false;
+    if (coachLiveRef.current) return saveCoachLiveNote(exerciseName, text);
     setFormNoteBusy(true);
     try {
       const res = await fetch("/api/formVideos", {
@@ -3166,11 +3271,16 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
 
     setWorkoutsLoading(!hasFreshWorkouts);
     setWorkoutsLoadFailed(false);
-    setSelectedWorkout(null);
-    setWorkoutDetails([]);
-    setSetLogs([]);
-    setSavedExerciseDraftIds([]);
-    setCheckedWorkoutPageItems([]);
+    // A background refresh of the SAME athlete's record must not close a
+    // session the coach is running live (it would drop the on-screen logging).
+    if (changingAthlete || !coachLiveRef.current) {
+      setSelectedWorkout(null);
+      setCoachLiveMode(false);
+      setWorkoutDetails([]);
+      setSetLogs([]);
+      setSavedExerciseDraftIds([]);
+      setCheckedWorkoutPageItems([]);
+    }
     if (changingAthlete) {
       setCoachPreviewOpen(false);
       setContentAssignments([]); setContentResponses([]); setAthleteMetrics([]); setWorkoutComments([]);
@@ -7228,6 +7338,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       return false;
     }
     setSelectedWorkout(null);
+    setCoachLiveMode(false);
     setWorkoutLoggingStarted(false);
     setWorkoutDetails([]);
     setSetLogs([]);
@@ -7265,6 +7376,11 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
 
   const openWorkout = async (workout: Workout, workoutClient = selectedClient) => {
     setSelectedWorkout(workout);
+    // Every open starts as the ordinary view; coach live is an explicit choice.
+    setCoachLiveMode(false);
+    coachLiveEntriesRef.current = {};
+    // Coach console only: "clip saved" marks belong to one athlete's session.
+    if (!isClientPortal) setFormVideoSentIds([]);
     setWorkoutLoggingStarted(false);
     // A leftover start time from an abandoned session would inflate this
     // workout's saved duration — always start the clock fresh.
@@ -7446,6 +7562,28 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     } finally {
       setDetailsLoading(false);
     }
+  };
+
+  // Coach live entry points: from the calendar menu (opens the session first)
+  // and from the button inside an already-open, unfinished session.
+  const startCoachLive = () => {
+    if (isClientPortal || !selectedWorkout || selectedWorkout.isDraft) return;
+    if (/complete/i.test(selectedWorkout.completionStatus || "")) return;
+    setWorkoutFocusIndex(0);
+    setWorkoutFocusSetRound(1);
+    setWorkoutLoggingStarted(false);
+    setCoachLiveMode(true);
+  };
+  const openWorkoutCoachLive = (workout: Workout, workoutClient = selectedClient) => {
+    if (isClientPortal || workout.isDraft || /complete/i.test(workout.completionStatus || "")) {
+      void openWorkout(workout, workoutClient);
+      return;
+    }
+    const opening = openWorkout(workout, workoutClient);
+    setWorkoutFocusIndex(0);
+    setWorkoutFocusSetRound(1);
+    setCoachLiveMode(true);
+    void opening;
   };
 
   const parseRestSeconds = (rest: string): number => {
@@ -7695,7 +7833,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
         });
         setFailedSubmission({ payload, draftKey });
         notify(
-          paceZh
+          payload.coachLive
+            ? t("coachLiveSyncFailed")
+            : paceZh
             ? "同步失败 — 你的训练已保存在本机，可点击重试。"
             : "Sync failed — your workout is saved on this device. Tap retry.",
           "error"
@@ -7731,6 +7871,8 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
           }
         }
         setFailedSubmission(null);
+        // The coach gets a plain confirmation only once the save has landed.
+        if (payload.coachLive) notify(t("coachLiveSaved", { name: String(payload.clientName || "") }), "success");
         if (selectedClient) void loadWorkoutComments(selectedClient);
       } catch (error) {
         console.error(error);
@@ -7784,7 +7926,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
               Math.floor(wodElapsedMs / 60000)
             )} min completed`
         : "";
-    const combinedNote = [workoutSubmissionNote.trim(), wodScoreLine]
+    // Coach live: the typed note is the COACH's session note, so it is stored
+    // as coach feedback, never as the athlete's own comment.
+    const combinedNote = [coachLiveMode ? "" : workoutSubmissionNote.trim(), wodScoreLine]
       .filter(Boolean)
       .join("\n");
 
@@ -7807,6 +7951,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       sessionDurationMin: finishDurationMin || undefined,
       sessionAvgHr: Number(workoutAvgHr) > 0 ? Number(workoutAvgHr) : undefined,
       sessionMaxHr: Number(workoutMaxHr) > 0 ? Number(workoutMaxHr) : undefined,
+      ...(coachLiveMode
+        ? { coachLive: true, clientName: selectedClient.name, coachSessionNote: workoutSubmissionNote.trim() }
+        : {}),
     };
 
     // Celebration stats share the app-wide completion rule (✓ or typed value);
@@ -7825,18 +7972,22 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     // Optimistic UI: celebrate instantly, close the player, mark it done
     // locally, then sync in the background.
     vibrate(24);
-    setCelebrationVariant(pickCelebrationVariant());
-    setWorkoutCelebration({
-      sessionName: localizedWorkoutName(selectedWorkout),
-      dateLabel: normalizeDate(String(selectedWorkout.scheduledDate)),
-      exercises: exerciseNames.size,
-      sets: completedLogs.length,
-      volumeKg: Math.round(volumeKg),
-      rpe: workoutRpe,
-      durationMin: finishDurationMin || 0,
-      payload,
-      draftKey,
-    });
+    // The athlete's celebration card is theirs; the coach gets a plain toast
+    // from the sync once the save has landed.
+    if (!coachLiveMode) {
+      setCelebrationVariant(pickCelebrationVariant());
+      setWorkoutCelebration({
+        sessionName: localizedWorkoutName(selectedWorkout),
+        dateLabel: normalizeDate(String(selectedWorkout.scheduledDate)),
+        exercises: exerciseNames.size,
+        sets: completedLogs.length,
+        volumeKg: Math.round(volumeKg),
+        rpe: workoutRpe,
+        durationMin: finishDurationMin || 0,
+        payload,
+        draftKey,
+      });
+    }
     syncWorkoutSubmission(payload, draftKey);
 
     workoutStartedAtRef.current = null;
@@ -7849,11 +8000,13 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
               ...workout,
               completionStatus: "Completed",
               clientNotes: combinedNote || workout.clientNotes,
+              ...(coachLiveMode ? { coachReviewed: true } : {}),
             }
           : workout
       )
     );
     setSelectedWorkout(null);
+    setCoachLiveMode(false);
     setWorkoutLoggingStarted(false);
     setSavedExerciseDraftIds([]);
     setCheckedWorkoutPageItems([]);
@@ -12889,6 +13042,20 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       ],
     },
     {
+      key: "reports",
+      label: t("coachNavReports"),
+      icon: FileText,
+      desktopOnly: true,
+      items: [
+        {
+          name: "Reports",
+          label: t("coachNavReports"),
+          count: 0,
+          icon: FileText,
+        },
+      ],
+    },
+    {
       key: "admin",
       label: t("coachNavAdmin"),
       icon: canManageCoaches ? UserCog : ClipboardList,
@@ -12925,6 +13092,12 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       icon: MoreHorizontal,
       mobileOnly: true,
       items: [
+        {
+          name: "Reports",
+          label: t("coachNavReports"),
+          count: 0,
+          icon: FileText,
+        },
         {
           name: "Teams",
           label: t("coachNavTeams"),
@@ -19103,7 +19276,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
   );
 
   const openWorkoutExerciseFromGlance = (index: number) => {
-    if (isClientPortal) {
+    if (playerLogUi) {
       setWorkoutFocusIndex(index);
       setWorkoutFocusSetRound(1);
       setWorkoutLoggingStarted(true);
@@ -19227,7 +19400,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     const next = Math.max(0, Math.min(total - 1, index));
     setWorkoutFocusIndex(next);
     setWorkoutFocusSetRound(1);
-    if (isClientPortal) {
+    if (playerLogUi) {
       window.setTimeout(() => {
         document
           .querySelector<HTMLElement>(
@@ -21138,6 +21311,10 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
               />
             )}
 
+            {activePage === "Reports" && (
+              <WeeklyReportPage clients={clients} coachName={currentCoachName} notify={notify} />
+            )}
+
             {activePage === "Coaches" && canManageCoaches && (
               <CoachesAdminPage
                 activeCoaches={activeCoaches}
@@ -22252,6 +22429,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
         {calendarActionMenu && (
           <CalendarActionMenu
             openWorkout={openWorkout}
+            coachWorkout={isClientPortal ? undefined : openWorkoutCoachLive}
             editWorkout={openWorkoutProgramInBuilder}
             saveSessionToLibrary={setSaveSessionWorkout}
             reviewCalendarDraft={reviewCalendarDraft}
@@ -22672,7 +22850,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
         {failedSubmission && (
           <div className="workoutSyncFailBar" role="alert">
             <span>
-              {paceZh
+              {failedSubmission.payload.coachLive
+                ? t("coachLiveSyncFailedBar")
+                : paceZh
                 ? "⚠️ 同步失败 — 数据已保存在本机"
                 : "⚠️ Sync failed — your data is saved on this device"}
             </span>
@@ -22754,9 +22934,13 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
             handleFocusTouchEnd={handleFocusTouchEnd}
             handleFocusTouchStart={handleFocusTouchStart}
             i18n={i18n}
-            isClientPortal={isClientPortal}
+            isClientPortal={playerLogUi}
+            coachLive={coachLiveMode}
+            coachLiveClientName={selectedClient?.name || ""}
+            startCoachLive={startCoachLive}
+            formVideoPct={formVideoPct}
             isExerciseFullyLogged={isExerciseFullyLogged}
-            isPremiumClient={isPremiumClient}
+            isPremiumClient={coachLiveMode ? () => true : isPremiumClient}
             isSetComplete={isSetComplete}
             isWarmupSection={isWarmupSection}
             lastLoggedWeight={lastLoggedWeight}
@@ -22895,7 +23079,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
             const stats = computeWorkoutStats();
             const prs = computeWorkoutPrs();
             return (
-              <div className="workout-modal-overlay workoutSummaryOverlay">
+              <div className={`workout-modal-overlay workoutSummaryOverlay${coachLiveMode ? " clientPortalApp coachLiveOverlay" : ""}`}>
                 <div className="workoutSummaryCard workoutFinishCard">
                   <div className="workoutSummaryConfetti" aria-hidden="true">
                     {Array.from({ length: 28 }).map((_, i) => (
@@ -22909,7 +23093,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                     {paceZh ? "训练完成" : "Workout Complete"}
                   </h2>
                   <p className="workoutSummarySub">
-                    {paceZh ? "核对、评分，然后保存 💪" : "Review, rate, and save 💪"}
+                    {coachLiveMode
+                      ? t("coachLiveFinishSub", { name: selectedClient?.name || "" })
+                      : paceZh ? "核对、评分，然后保存 💪" : "Review, rate, and save 💪"}
                   </p>
 
                   <div className="workoutSummaryStats">
@@ -22952,7 +23138,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                   <div className="finishRpeBlock">
                     <h3>{paceZh ? "整体强度 (RPE)" : "Session RPE"}</h3>
                     <p className="finishRpeHint">
-                      {paceZh
+                      {coachLiveMode
+                        ? t("coachLiveRpeHint")
+                        : paceZh
                         ? "整堂训练有多吃力？(1 轻松 – 10 力竭)"
                         : "How hard was the whole session? (1 easy – 10 max)"}
                     </p>
@@ -22983,7 +23171,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                   {/* Whole-session heart rate off the watch (Garmin summary) */}
                   <div className="finishRpeBlock finishHrBlock">
                     <h3>{t("sessionHeartRate")}</h3>
-                    <p className="finishRpeHint">{t("sessionHeartRateHint")}</p>
+                    <p className="finishRpeHint">{t(coachLiveMode ? "coachLiveHrHint" : "sessionHeartRateHint")}</p>
                     <div className="finishHrFields">
                       <label className="finishSetField">
                         <span>{t("sessionAvgHr")}</span>
@@ -23014,7 +23202,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
 
                   {/* Expandable, editable exercise list — fix any mis-entry */}
                   <div className="finishExerciseList">
-                    <h3>{paceZh ? "动作明细" : "Your exercises"}</h3>
+                    <h3>{coachLiveMode ? t("coachLiveExercises") : paceZh ? "动作明细" : "Your exercises"}</h3>
                     {workoutDetails.map((ex, idx) => {
                       const exLogs = setLogs.filter(
                         (l) => l.exerciseId === ex.exerciseId
@@ -23173,7 +23361,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                     return (
                       <div className="finishUnloggedCatch">
                         <span>
-                          {paceZh
+                          {coachLiveMode
+                            ? t("coachLiveUnlogged", { count: unlogged.length })
+                            : paceZh
                             ? `${unlogged.length} 组没有记录 — 你做了吗？`
                             : `${unlogged.length} set${
                                 unlogged.length === 1 ? " has" : "s have"

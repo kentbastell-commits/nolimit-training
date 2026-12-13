@@ -41,6 +41,11 @@ export type CreateFormVideoInput = {
   // false = "reference only": kept in the athlete's history, never queued
   // for coach feedback (status "Reference"). Default true.
   reviewRequested?: boolean;
+  // Coach live mode: the coach wrote this entry beside the athlete. It is
+  // stored as already-reviewed coach feedback (verified coach requests only).
+  coachReply?: string;
+  // Chinese label for entries that are not library exercises (session notes).
+  exerciseNameCn?: string;
 };
 
 export type ReviewFormVideoInput = {

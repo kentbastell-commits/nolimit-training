@@ -1019,3 +1019,19 @@ export const coachDrafts = pgTable("coach_drafts", {
   title: text("title").notNull(), snapshot: jsonb("snapshot"), deleted: boolean("deleted").notNull().default(false),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
 }, (t) => [primaryKey({ columns: [t.owner, t.id] })]);
+
+// Coach-authored weekly training reports (bilingual, team-office format).
+// client_id is a plain label, not a foreign key: a report is the coach's own
+// document, may cover an athlete who has no app account, and outlives a
+// deleted account. Dates are YYYY-MM-DD labels, never compared as epochs.
+export const weeklyReports = pgTable("weekly_reports", {
+  reportId: text("report_id").primaryKey(),
+  clientId: text("client_id"),
+  athleteName: text("athlete_name"),
+  weekStart: text("week_start").notNull(),
+  weekEnd: text("week_end").notNull(),
+  title: text("title"),
+  content: jsonb("content").notNull(),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+}, (t) => [index("weekly_reports_client_idx").on(t.clientId), index("weekly_reports_week_idx").on(t.weekStart)]);

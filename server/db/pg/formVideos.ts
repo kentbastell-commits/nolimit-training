@@ -74,7 +74,8 @@ export async function createFormVideo(
   if (found && found.clientId !== clientCode) return { success: false, error: "Invalid workout" };
   const assignment = found;
   const library = await db.select({ name: exercises.name, nameCn: exercises.nameCn }).from(exercises);
-  const exerciseNameCn = videoExerciseLabels(library)(String(input.exerciseName || ""));
+  const exerciseNameCn = String(input.exerciseNameCn || "").trim() || videoExerciseLabels(library)(String(input.exerciseName || ""));
+  const coachReply = String(input.coachReply || "").trim();
   try {
     await db.insert(formVideos).values({
       videoId,
@@ -89,7 +90,9 @@ export async function createFormVideo(
       videoUrl: input.absoluteVideoUrl || null,
       clientNote: String(input.note || ""),
       submittedAt: Date.now(),
-      status: input.reviewRequested === false ? "Reference" : "New",
+      // A coach-authored entry is feedback already given, never a queue item.
+      status: coachReply ? "Reviewed" : input.reviewRequested === false ? "Reference" : "New",
+      ...(coachReply ? { coachReply, reviewedAt: Date.now() } : {}),
     });
   } catch (e: any) {
     return {

@@ -1,0 +1,125 @@
+/* Weekly reports (coach console). Page-unique class names (wrp*) so no shared
+   or lazily loaded stylesheet can restyle it by visit order. Colours are set
+   here rather than taken from theme tokens: the page must read the same in
+   the coach console whatever scope defines those tokens. */
+.wrpPage {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 4px 0 96px;
+  color: #141414;
+}
+.wrpPage h2 { margin: 0 0 6px; font-size: 24px; font-weight: 800; color: #141414; }
+.wrpPage h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 16px; font-weight: 800; color: #141414; }
+.wrpPage h4 { margin: 16px 0 4px; font-size: 14px; font-weight: 800; color: #141414; }
+.wrpPage p { margin: 0; }
+.wrpHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.wrpHead p { max-width: 640px; color: #555; font-size: 14px; line-height: 1.5; }
+.wrpMuted { color: #5c5c5c; font-size: 13px; line-height: 1.5; }
+.wrpFine { margin-top: 10px !important; color: #777; font-size: 12px; }
+.wrpCard { background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+
+.wrpPrimary, .wrpGhost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.wrpPrimary { background: #141414; color: #fff; border: 1px solid #141414; }
+.wrpGhost { background: #fff; color: #141414; border: 1px solid #cfcfcf; }
+.wrpPrimary:disabled, .wrpGhost:disabled { opacity: 0.45; cursor: default; }
+.wrpLink { display: inline-flex; align-items: center; gap: 5px; padding: 6px 0; background: none; border: 0; color: #7a5c00; font-size: 13px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.wrpLink:disabled { color: #9a9a9a; cursor: default; text-decoration: none; }
+.wrpIcon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; background: #fff; border: 1px solid #dcdcdc; color: #333; cursor: pointer; }
+.wrpIcon:disabled { opacity: 0.35; cursor: default; }
+.wrpDanger { color: #b3261e; }
+
+.wrpPage label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: #444; min-width: 0; }
+.wrpPage input:not([type="checkbox"]), .wrpPage select, .wrpPage textarea {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 9px 11px; border: 1px solid #cfcfcf; border-radius: 9px;
+  background: #fff; color: #141414; font: inherit; font-size: 15px; font-weight: 400; line-height: 1.5;
+}
+.wrpPage textarea { resize: vertical; overflow: hidden; }
+.wrpPage input:focus, .wrpPage select:focus, .wrpPage textarea:focus { outline: 2px solid #c9a227; outline-offset: 1px; border-color: #c9a227; }
+.wrpCheck { flex-direction: row !important; align-items: flex-start; gap: 9px !important; font-size: 14px !important; font-weight: 600 !important; color: #141414 !important; cursor: pointer; }
+.wrpCheck input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: #141414; }
+.wrpCheck small { display: block; font-weight: 400; color: #5c5c5c; font-size: 12px; }
+
+/* list */
+.wrpCreate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.wrpCreateActions { grid-column: 1 / -1; display: flex; gap: 10px; }
+.wrpList { list-style: none; margin: 0; padding: 0; }
+.wrpRow { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 4px; }
+.wrpRowMain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: none; border: 0; text-align: left; cursor: pointer; color: #141414; }
+.wrpRowMain span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wrpRowMain strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrpRowMain small { color: #5c5c5c; font-size: 13px; }
+.wrpRowMain em { font-style: normal; color: #777; font-size: 12px; white-space: nowrap; }
+
+/* editor bar */
+.wrpBar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 10px 12px; margin-bottom: 14px; background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; }
+.wrpBarTitle { flex: 1; min-width: 120px; display: flex; flex-direction: column; }
+.wrpBarTitle strong { font-size: 15px; }
+.wrpBarTitle small { color: #5c5c5c; font-size: 12px; }
+.wrpBarActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wrpSave { font-size: 12px; font-weight: 700; color: #2e7d32; }
+.wrpSave--dirty, .wrpSave--saving { color: #7a5c00; }
+.wrpSave--failed, .wrpSave--conflict { color: #b3261e; max-width: 280px; }
+
+.wrpDetails summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; }
+.wrpDetails summary span { color: #5c5c5c; font-size: 13px; }
+.wrpFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+
+.wrpAi > textarea { margin: 10px 0; min-height: 120px; }
+.wrpDataLine { margin: 6px 0 0 27px !important; }
+.wrpData { margin: 10px 0 0; padding: 10px 12px; max-height: 260px; overflow: auto; background: #f6f6f6; border-radius: 9px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: #222; }
+.wrpAiActions, .wrpToolRow { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.wrpParts { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; }
+.wrpPart { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #f0f0f0; color: #444; }
+.wrpPart--working { background: #fff4d1; color: #7a5c00; }
+.wrpPart--done { background: #e3f3e4; color: #1e5e22; }
+.wrpPart--failed { background: #fde7e5; color: #b3261e; }
+.wrpTools > .wrpMuted { margin-top: 8px; }
+.wrpMetrics { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+
+/* blocks */
+.wrpBlocksHead { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 22px 0 10px; }
+.wrpBlocks { list-style: none; margin: 0; padding: 0; }
+.wrpBlock { background: #fff; border: 1px solid #e3e3e3; border-left: 4px solid #d9d9d9; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.wrpBlock--section { border-left-color: #141414; margin-top: 22px; }
+.wrpBlock--subheading, .wrpBlock--day { border-left-color: #c9a227; }
+.wrpBlock--busy { opacity: 0.65; }
+.wrpBlockTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.wrpBlockTop select { width: auto; max-width: 62%; padding: 5px 9px; font-size: 12px; font-weight: 700; color: #444; background: #f6f6f6; border-color: #e3e3e3; }
+.wrpBlockTools { display: inline-flex; gap: 6px; }
+.wrpPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wrpPair label > span { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: #777; }
+.wrpBlock--section textarea, .wrpBlock--subheading textarea, .wrpBlock--day textarea { font-weight: 700; }
+.wrpBlock--table textarea, .wrpBlock--list textarea { font-size: 14px; }
+.wrpTablePreview { margin-top: 10px; overflow-x: auto; }
+.wrpTablePreview table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+.wrpTablePreview th, .wrpTablePreview td { border: 1px solid #cfcfcf; padding: 4px 8px; text-align: left; white-space: nowrap; }
+.wrpTablePreview th { background: #f3f3f3; }
+.wrpWarn { margin-top: 8px !important; color: #8a5a00; font-size: 12px; font-weight: 600; }
+.wrpBlockActions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 6px; }
+.wrpAdd { margin-left: auto; }
+.wrpAdd select { width: auto; padding: 5px 9px; font-size: 12px; font-weight: 700; color: #444; border-color: #e3e3e3; }
+.wrpAsk { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.wrpAsk textarea { flex: 1; }
+
+/* preview: above the coach mobile nav (z-index 1200) and every page layer */
+.wrpPreviewOverlay { position: fixed; inset: 0; z-index: 2400; display: flex; justify-content: center; background: rgba(0, 0, 0, 0.6); overflow-y: auto; padding: 16px 12px; }
+.wrpPreviewSheet { width: 100%; max-width: 860px; margin: auto 0; background: #fff; color: #000; border-radius: 12px; }
+.wrpPreviewSheet > header { position: sticky; top: -16px; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 14px; background: #fff; border-bottom: 1px solid #e3e3e3; border-radius: 12px 12px 0 0; color: #141414; }
+.wrpPreviewSheet > header span { display: flex; flex-wrap: wrap; gap: 8px; }
+.wrpPaper { padding: 28px clamp(16px, 6vw, 64px) 40px; overflow-x: auto; }
+
+@media (max-width: 760px) {
+  .wrpHead { flex-direction: column; }
+  .wrpCreate, .wrpFields, .wrpPair, .wrpMetrics { grid-template-columns: minmax(0, 1fr); }
+  .wrpBar { position: static; }
+  .wrpBarActions { width: 100%; }
+  .wrpBarActions > button { flex: 1 1 auto; }
+  .wrpRowMain em { display: none; }
+  .wrpAsk { flex-direction: column; }
+  .wrpAsk button { width: 100%; }
+  .wrpAdd { margin-left: 0; }
+}

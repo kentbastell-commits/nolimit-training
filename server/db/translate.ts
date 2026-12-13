@@ -221,6 +221,44 @@ async function llmTranslate(
 }
 
 /**
+ * General chat completion on the same provider and key as translation, for
+ * coach-initiated drafting (weekly reports). Unlike translation this is an
+ * interactive request: the caller waits for it, so it reports WHY it failed.
+ * Mirrors llmTranslate's provider handling (thinking off on DeepSeek models).
+ */
+export async function llmChat(
+  messages: Array<{ role: "system" | "user"; content: string }>,
+  options: { maxTokens?: number; timeoutMs?: number; temperature?: number } = {}
+): Promise<{ ok: true; text: string } | { ok: false; reason: "unconfigured" | "timeout" | "truncated" | "empty" | "error" }> {
+  const cfg = llmConfig();
+  if (!cfg) return { ok: false, reason: "unconfigured" };
+  try {
+    const host = new URL(cfg.base).hostname;
+    const data = await fetchJson(`${cfg.base}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.key}` },
+      body: JSON.stringify({
+        model: cfg.model,
+        ...((host === "api.deepseek.com" ||
+          (["tokenhub.tencentmaas.com", "tokenhub-intl.tencentcloudmaas.com"].includes(host) && /^deepseek[-/]/i.test(cfg.model)))
+          ? { thinking: { type: "disabled" } } : {}),
+        temperature: options.temperature ?? 0.3,
+        max_tokens: options.maxTokens ?? 2500,
+        messages,
+      }),
+    }, options.timeoutMs ?? 50_000);
+    const choice = data?.choices?.[0];
+    if (!choice) return { ok: false, reason: "error" };
+    if (choice.finish_reason && choice.finish_reason !== "stop") return { ok: false, reason: "truncated" };
+    const out = choice.message?.content;
+    if (typeof out !== "string" || !out.trim()) return { ok: false, reason: "empty" };
+    return { ok: true, text: out.trim() };
+  } catch (error) {
+    return { ok: false, reason: (error as Error)?.name === "AbortError" ? "timeout" : "error" };
+  }
+}
+
+/**
  * Translate `text` into `target` ("en" | "zh"). Source language is
  * auto-detected. Coaching retries the domain-prompted LLM once and keeps the
  * source if unavailable. Operations may fall back to TMT.

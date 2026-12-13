@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { coachKeyOk } from "./_coachAuth.ts";
+import { coachKeyOk, isVerifiedCoach } from "./_coachAuth.ts";
 import { notifyCoach } from "./_notify.ts";
 import {
   listFormVideos,
@@ -33,9 +33,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === "POST") {
       const { clientId, clientName, exerciseName, workoutName, assignedWorkoutId, videoUrl, note, reviewRequested } =
         req.body || {};
+      // Coach live mode: a coach working beside the athlete records clips and
+      // notes straight into the athlete's history as feedback already given.
+      // Only a verified coach may author one (mistake #64: never the
+      // permissive gate), so an athlete request can never forge coach feedback.
+      const coachEntry = isVerifiedCoach(req as never);
+      const coachReply = coachEntry ? String(req.body?.coachReply || "").trim() : "";
       // A submission is a video, a written note, or both — clients reviewing a
       // past workout can send a note without re-filming anything.
-      if (!clientId || (!videoUrl && !String(note || "").trim()))
+      if (!clientId || (!videoUrl && !String(note || "").trim() && !coachReply))
         return res
           .status(400)
           .json({ error: "clientId and a videoUrl or note required" });
@@ -60,12 +66,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         assignedWorkoutId,
         absoluteVideoUrl,
         note,
-        reviewRequested: reviewRequested !== false,
+        reviewRequested: reviewRequested !== false && !coachReply,
+        coachReply,
+        exerciseNameCn: coachEntry ? String(req.body?.exerciseNameCn || "") : "",
       });
       if (!result.success) return res.status(result.error === "Invalid workout" ? 400 : 500).json(result);
 
       // Reference-only clips live in the athlete's history and never ping the coach.
-      if (reviewRequested !== false) void notifyCoach(
+      if (reviewRequested !== false && !coachReply) void notifyCoach(
         videoUrl
           ? `📹 Form video from ${clientName || clientId}\n${exerciseName || "Exercise"} — review it in the coach app.`
           : `📝 Workout note from ${clientName || clientId}\n${exerciseName || "Exercise"}: ${String(note || "").slice(0, 120)}`
@@ -76,7 +84,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === "PUT") {
       if (!coachKeyOk(req as never))
         return res.status(401).json({ error: "Coach access key required" });
-      const { recordId, coachReply, status, coachReplyAudioUrl } = req.body || {};
+      const { recordId, coachReply, status, coachReplyAudioUrl, silent } = req.body || {};
       if (!recordId) return res.status(400).json({ error: "recordId required" });
       // Only our own uploads may be attached as a voice note.
       if (coachReplyAudioUrl && !/^(https?:\/\/[^/]+)?\/uploads\/fa-[a-f0-9]+\.(m4a|mp4|webm|ogg|mp3|wav)$/i.test(String(coachReplyAudioUrl)))
@@ -87,7 +95,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // A real reply (not a bare "mark reviewed") earns the athlete a WeChat
       // 训练总结通知 push — best-effort, after the save has already landed.
       const video = result.video as Parameters<typeof notifyVideoReply>[0] | undefined;
-      if (video?.clientId && (String(coachReply || "").trim() || coachReplyAudioUrl)) void notifyVideoReply(video);
+      // `silent` = written in coach live mode with the athlete standing there.
+      if (!silent && video?.clientId && (String(coachReply || "").trim() || coachReplyAudioUrl)) void notifyVideoReply(video);
       return res.status(200).json({ success: true });
     }
 

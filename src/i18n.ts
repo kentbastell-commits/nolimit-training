@@ -5,6 +5,8 @@ import { coachReliabilityCopy } from "./coachReliabilityCopy";
 import { coachPolishCopy } from "./coachPolishCopy";
 import { dailyCoachingCopy } from "./dailyCoachingCopy";
 import { athleteSessionCopy } from "./athleteSessionCopy";
+import { coachLiveCopy } from "./coachLiveCopy";
+import { weeklyReportCopy } from "./weeklyReportCopy";
 import { clientVideoHistoryCopy } from "./clientVideoHistoryCopy";
 
 export const resources = {
@@ -15,6 +17,8 @@ export const resources = {
       ...coachPolishCopy.en,
       ...dailyCoachingCopy.en,
       ...athleteSessionCopy.en,
+      ...coachLiveCopy.en,
+      ...weeklyReportCopy.en,
       ...clientVideoHistoryCopy.en,
       calendarCrossClientCutHint: "Use Copy to copy a workout between clients. Cut only moves workouts within the same calendar.",
       calendarCopyFailed: "Could not copy workout. Please try again.",
@@ -462,6 +466,8 @@ export const resources = {
       ...coachPolishCopy.zh,
       ...dailyCoachingCopy.zh,
       ...athleteSessionCopy.zh,
+      ...coachLiveCopy.zh,
+      ...weeklyReportCopy.zh,
       ...clientVideoHistoryCopy.zh,
       calendarCrossClientCutHint: "跨学员复制训练请使用“复制”。“移动”只能在同一学员的日历内调整日期。",
       calendarCopyFailed: "无法复制训练，请重试。",

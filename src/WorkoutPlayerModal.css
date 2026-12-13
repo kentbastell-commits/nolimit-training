@@ -636,3 +636,50 @@ fieldset.exerciseSetRows {
   opacity: 0.55;
   cursor: default;
 }
+
+/* Coach live mode: entry button in the coach console player, and the badge
+   shown while a coach runs the athlete's session beside them. */
+.coachLiveStart {
+  margin: 0 0 16px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: rgba(212, 175, 55, 0.1);
+}
+.coachLiveStart .coachLiveStartBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.coachLiveStart p {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #555;
+}
+.coachLiveBadge {
+  color: #fff;
+  background: #111;
+  border-color: #111;
+}
+
+/* Coach live finish screen: it is the athlete's dark card shown inside the
+   coach console, whose blanket heading rule would paint its titles black. */
+.app:not(.clientPortalApp) .coachLiveOverlay.workoutSummaryOverlay h2,
+.app:not(.clientPortalApp) .coachLiveOverlay.workoutSummaryOverlay h3 {
+  color: #f5f3ec !important;
+}
+/* The one action that ends the session must read as the primary button. */
+.coachLiveOverlay.workoutSummaryOverlay .goldButton.workoutSummaryDone {
+  background: #d4af37 !important;
+  border-color: #d4af37 !important;
+  color: #151515 !important;
+  min-height: 52px;
+  margin-bottom: 10px;
+  font-weight: 800;
+}

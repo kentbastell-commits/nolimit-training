@@ -18,6 +18,7 @@ export type Page =
   | "Check-ins"
   | "Orders"
   | "Review"
+  | "Reports"
   | "Revenue"
   | "Coaches";
 export type ClientTab = "Home" | "Programs" | "Overview" | "Training" | "Store" | "Coach";

@@ -53,6 +53,8 @@ export const COACH_ONLY_HANDLERS = new Set([
   "coachingReviewHistory",
   "programmingBlocks",
   "coachDrafts",
+  "weeklyReports",
+  "weeklyReportAi",
   "calendarDrafts",
   "analytics",
   "assignContent",

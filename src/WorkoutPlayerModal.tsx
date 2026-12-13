@@ -47,6 +47,13 @@ export default function WorkoutPlayerModal({
   handleFocusTouchStart,
   i18n,
   isClientPortal,
+  // Coach live mode: a coach running this athlete's session beside them. The
+  // caller passes isClientPortal=true as well, so the athlete's logging UI
+  // renders; `coachLive` then swaps the athlete-only wording and extras.
+  coachLive,
+  coachLiveClientName,
+  startCoachLive,
+  formVideoPct,
   isExerciseFullyLogged,
   isPremiumClient,
   isSetComplete,
@@ -203,9 +210,9 @@ export default function WorkoutPlayerModal({
               // overlay so coaches see the workout exactly as athletes do
               // (the ~100 .clientPortalApp player rules apply via descent).
               isClientPortal ? " clientWorkoutPlayerOverlay" : " clientPortalApp"
-            }`}
+            }${coachLive ? " clientPortalApp coachLiveOverlay" : ""}`}
           >
-            {isClientPortal && <ContentWatermark />}
+            {isClientPortal && !coachLive && <ContentWatermark />}
             <div
               className={`workout-modal${
                 coachReviewMode ? " coachReviewModal" : ""
@@ -234,6 +241,11 @@ export default function WorkoutPlayerModal({
                   {coachReviewMode && (
                     <span className="coachReviewBadge">
                       {paceZh ? "审阅模式" : "Review mode"}
+                    </span>
+                  )}
+                  {coachLive && (
+                    <span className="coachReviewBadge coachLiveBadge">
+                      {t("coachLiveBadge", { name: coachLiveClientName })}
                     </span>
                   )}
                   <div className="workoutHeaderMeta">
@@ -306,6 +318,24 @@ export default function WorkoutPlayerModal({
 
               <div className="modal-body">
                 {detailsLoading && <p>{t("loadingWorkouts")}</p>}
+
+                {/* Coach console, unfinished published session: one tap turns
+                    this bare form into the athlete's own player, run by the
+                    coach beside them. */}
+                {!detailsLoading &&
+                  !isClientPortal &&
+                  !coachReviewMode &&
+                  !draftPreview &&
+                  startCoachLive &&
+                  workoutDetails.length > 0 && (
+                    <div className="coachLiveStart">
+                      <button type="button" className="goldButton coachLiveStartBtn" onClick={startCoachLive}>
+                        <Play size={18} fill="currentColor" aria-hidden="true" />
+                        {t("coachLiveStart")}
+                      </button>
+                      <p>{t("coachLiveStartHint", { name: coachLiveClientName })}</p>
+                    </div>
+                  )}
 
                 {!detailsLoading &&
                   workoutDetails.length > 0 &&
@@ -990,7 +1020,13 @@ export default function WorkoutPlayerModal({
                               }}
                             >
                               <Film size={15} aria-hidden="true" />
-                              {formVideoSentIds.includes(exercise.exerciseId)
+                              {coachLive
+                                ? formVideoBusy
+                                  ? t("coachLiveFilmUploading", { pct: formVideoPct || 0 })
+                                  : formVideoSentIds.includes(exercise.exerciseId)
+                                    ? t("coachLiveFilmSaved")
+                                    : t("coachLiveFilm")
+                                : formVideoSentIds.includes(exercise.exerciseId)
                                 ? paceZh
                                   ? "已发送给教练 ✓"
                                   : "Sent to coach ✓"
@@ -1972,7 +2008,9 @@ export default function WorkoutPlayerModal({
                                           [exercise.id]: reason,
                                         }));
                                         setExerciseSkipReason(exercise.id || exercise.exerciseId, reason);
-                                        void sendCoachNote(
+                                        // The reason is already on the set rows; a coach
+                                        // running the session has nobody to notify.
+                                        if (!coachLive) void sendCoachNote(
                                           exercise.exerciseName,
                                           `${
                                             paceZh ? "跳过原因" : "Skipped"
@@ -2017,7 +2055,9 @@ export default function WorkoutPlayerModal({
                                       ? paceZh
                                         ? "为什么跳过这个动作？"
                                         : "Why did you skip this exercise?"
-                                      : paceZh
+                                      : coachLive
+                                        ? t("coachLiveNotePlaceholder")
+                                        : paceZh
                                         ? "例如：这组感觉轻松 / 左膝有点不适…"
                                         : "e.g. Felt easy / left knee tweaked…"
                                   }
@@ -2079,7 +2119,9 @@ export default function WorkoutPlayerModal({
                                       })();
                                     }}
                                   >
-                                    {formNoteBusy
+                                    {coachLive
+                                      ? t(formNoteBusy ? "coachLiveNoteSaving" : "coachLiveNoteSave")
+                                      : formNoteBusy
                                       ? paceZh
                                         ? "发送中…"
                                         : "Sending…"
@@ -2096,7 +2138,9 @@ export default function WorkoutPlayerModal({
                                 onClick={() => setNoteOpenFor(exercise.id)}
                               >
                                 <MessageSquare size={14} aria-hidden="true" />
-                                {noteSentFor.includes(exercise.id)
+                                {coachLive
+                                  ? t(noteSentFor.includes(exercise.id) ? "coachLiveNoteSaved" : "coachLiveNote")
+                                  : noteSentFor.includes(exercise.id)
                                   ? paceZh
                                     ? "备注已发送 ✓ — 再写一条"
                                     : "Note sent ✓ — add another"
@@ -2149,13 +2193,13 @@ export default function WorkoutPlayerModal({
                         (!workoutFocusMode ||
                           workoutFocusIndex >= workoutDetails.length - 1))) && (
                       <label className="workoutSubmissionNoteField">
-                        <span>{t("workoutComment")}</span>
+                        <span>{coachLive ? t("coachLiveSessionNote", { name: coachLiveClientName }) : t("workoutComment")}</span>
                         <textarea
                           value={workoutSubmissionNote}
                           onChange={(event) =>
                             setWorkoutSubmissionNote(event.target.value)
                           }
-                          placeholder={t("workoutCommentPlaceholder")}
+                          placeholder={coachLive ? t("coachLiveSessionNotePlaceholder") : t("workoutCommentPlaceholder")}
                         />
                       </label>
                     )}
