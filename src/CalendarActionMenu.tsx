@@ -4,7 +4,7 @@ import { BookmarkPlus, Copy, Scissors, Trash2, X, Pencil, Eye, Send, Play } from
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "./CalendarActionMenu.css";
-import { formatCalendarLabel } from "./appCore";
+import { formatCalendarLabel, isPastCalendarDate } from "./appCore";
 
 export default function CalendarActionMenu({
   calendarActionMenu,
@@ -62,7 +62,7 @@ export default function CalendarActionMenu({
                 </strong>
                 {calendarActionMenu.item.type === "workout" && <>
                   <button type="button" role="menuitem" onClick={() => { openWorkout(calendarActionMenu.item.workout); closeCalendarActionMenu(); }}><Eye size={15} />{zh ? "查看 / 回顾" : "View / Review"}</button>
-                  {coachWorkout && calendarActionMenu.item.workout.completionStatus !== "Completed" && !calendarActionMenu.item.workout.isDraft && <button type="button" role="menuitem" onClick={() => { coachWorkout(calendarActionMenu.item.workout); closeCalendarActionMenu(); }}><Play size={15} />{t("coachLiveMenu")}</button>}
+                  {coachWorkout && calendarActionMenu.item.workout.completionStatus !== "Completed" && !calendarActionMenu.item.workout.isDraft && <button type="button" role="menuitem" onClick={() => { coachWorkout(calendarActionMenu.item.workout); closeCalendarActionMenu(); }}><Play size={15} />{t(isPastCalendarDate(String(calendarActionMenu.item.workout.scheduledDate || "")) ? "coachLiveMenuPast" : "coachLiveMenu")}</button>}
                   {calendarActionMenu.item.workout.completionStatus !== "Completed" && <button type="button" role="menuitem" onClick={() => { editWorkout(calendarActionMenu.item.workout); closeCalendarActionMenu(); }}><Pencil size={15} />{zh ? "编辑本次训练" : "Edit this session"}</button>}
                   {saveSessionToLibrary && <button type="button" role="menuitem" onClick={() => { saveSessionToLibrary(calendarActionMenu.item.workout); closeCalendarActionMenu(); }}><BookmarkPlus size={15} />{zh ? "保存训练课" : "Save session"}</button>}
                   {calendarActionMenu.item.workout.isDraft && <button type="button" role="menuitem" onClick={() => { reviewCalendarDraft(calendarActionMenu.item.workout); closeCalendarActionMenu(); }}><Send size={15} />{zh ? "查看并发布" : "Review & publish"}</button>}

@@ -29,7 +29,8 @@ import { coachingToday } from "./coachingCalendar";
 import useCoachReplyDrafts from "./useCoachReplyDrafts";
 import CoachConnectionStatus from "./CoachConnectionStatus";
 import useCoachHistory from "./useCoachHistory";
-import { exercisePrescription } from "./appCore";
+import { exercisePrescription, isPastCalendarDate } from "./appCore";
+import { draftMatchesPlan, rebaseWorkoutDraft } from "./workoutDraftRebase";
 import { libraryExerciseDefaults, repeatedHoldDurationSeconds } from "./libraryExerciseDefaults";
 import "./MobileCoach.css";
 import { isAthletePreview } from "./athletePreviewPolicy";
@@ -1068,6 +1069,25 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     const nextLogs = [...setLogs.slice(0, lastIndex + 1), ...added, ...setLogs.slice(lastIndex + 1)];
     setSetLogs(nextLogs);
     persistWorkoutDraft(nextLogs, savedExerciseDraftIds, checkedWorkoutPageItems);
+    vibrate(8);
+  };
+
+  // Coach live: fewer sets were done than planned. Drops the exercise's
+  // highest-numbered set (both sides), never its last remaining one.
+  const removeWorkoutSet = (occurrenceKey: string) => {
+    if (!coachLiveRef.current || coachReviewMode || selectedWorkout?.isDraft) return;
+    const matches = (log: SetLog) =>
+      log.occurrenceId ? log.occurrenceId === occurrenceKey : log.exerciseId === occurrenceKey;
+    const numbers = [...new Set(setLogs.filter(matches).map((l) => Number(l.setNumber) || 0))];
+    if (numbers.length < 2) return;
+    const last = Math.max(...numbers);
+    const gone = setLogs.filter((log) => matches(log) && (Number(log.setNumber) || 0) === last);
+    const goneKeys = gone.map((log) => `${log.occurrenceId || log.exerciseId}:set:${log.setNumber}:${log.side || "both"}`);
+    const nextLogs = setLogs.filter((log) => !gone.includes(log));
+    const nextChecked = checkedWorkoutPageItems.filter((key) => !goneKeys.includes(key));
+    setSetLogs(nextLogs);
+    setCheckedWorkoutPageItems(nextChecked);
+    persistWorkoutDraft(nextLogs, savedExerciseDraftIds, nextChecked);
     vibrate(8);
   };
 
@@ -7524,17 +7544,23 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                   ? { ...log, actualReps: "" }
                   : log
               );
-          setSetLogs(draftLogs);
+          const draftChecked: string[] = Array.isArray(parsedDraft?.checkedKeys)
+            ? parsedDraft.checkedKeys
+            : [];
+          // Coach console: the plan may have been changed since this draft
+          // was typed ("Change the plan" mid-session). Carry the entries
+          // onto the fresh plan instead of showing stale or empty cards.
+          const restored =
+            !isClientPortal && baseLogs.length > 0 && !draftMatchesPlan(draftLogs, baseLogs)
+              ? rebaseWorkoutDraft(draftLogs, baseLogs, draftChecked)
+              : { logs: draftLogs, checkedKeys: draftChecked };
+          setSetLogs(restored.logs);
           setSavedExerciseDraftIds(
             Array.isArray(parsedDraft?.savedExerciseIds)
               ? parsedDraft.savedExerciseIds
               : []
           );
-          setCheckedWorkoutPageItems(
-            Array.isArray(parsedDraft?.checkedKeys)
-              ? parsedDraft.checkedKeys
-              : []
-          );
+          setCheckedWorkoutPageItems(restored.checkedKeys);
           setWorkoutDraftStatus("saved");
         } catch {
           setSetLogs(baseLogs);
@@ -7573,6 +7599,24 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     setWorkoutFocusSetRound(1);
     setWorkoutLoggingStarted(false);
     setCoachLiveMode(true);
+  };
+  // A session planned for an earlier day with nothing recorded: the coach is
+  // entering results afterwards, not timing a live session.
+  const coachLiveRetro = Boolean(selectedWorkout) &&
+    !/complete/i.test(selectedWorkout?.completionStatus || "") &&
+    isPastCalendarDate(String(selectedWorkout?.scheduledDate || ""));
+  const coachLiveDateLabel = selectedWorkout
+    ? formatCalendarLabel(normalizeDate(String(selectedWorkout.scheduledDate || "")), i18n.language?.startsWith("zh") ? "zh-CN" : "en-US")
+    : "";
+  // "Change the plan" from coach live: the session editor is the one place a
+  // prescription changes. What was typed stays in the device draft and is
+  // carried onto the new plan when the session is reopened.
+  const editCoachLivePlan = () => {
+    if (!selectedWorkout || isClientPortal) return;
+    const workout = selectedWorkout;
+    persistWorkoutDraft(setLogs, savedExerciseDraftIds, checkedWorkoutPageItems);
+    setCoachLiveMode(false);
+    void openWorkoutProgramInBuilder(workout);
   };
   const openWorkoutCoachLive = (workout: Workout, workoutClient = selectedClient) => {
     if (isClientPortal || workout.isDraft || /complete/i.test(workout.completionStatus || "")) {
@@ -19522,7 +19566,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     const dur = workoutStartedAtRef.current
       ? Math.max(1, Math.round((Date.now() - workoutStartedAtRef.current) / 60000))
       : 0;
-    setFinishDurationMin(dur);
+    // Entering a past session afterwards: the clock measured typing, not
+    // training. Keep a length the coach already typed, else leave it blank.
+    setFinishDurationMin(coachLiveRef.current && coachLiveRetro ? finishDurationMin : dur);
     setWorkoutFinishOpen(true);
     if (computeWorkoutPrs().length) vibrate(40);
   };
@@ -22937,6 +22983,10 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
             isClientPortal={playerLogUi}
             coachLive={coachLiveMode}
             coachLiveClientName={selectedClient?.name || ""}
+            coachLiveRetro={coachLiveRetro}
+            coachLiveDateLabel={coachLiveDateLabel}
+            removeWorkoutSet={removeWorkoutSet}
+            editCoachLivePlan={coachLiveMode && !selectedWorkout?.workoutLogs ? editCoachLivePlan : undefined}
             startCoachLive={startCoachLive}
             formVideoPct={formVideoPct}
             isExerciseFullyLogged={isExerciseFullyLogged}
@@ -23094,7 +23144,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                   </h2>
                   <p className="workoutSummarySub">
                     {coachLiveMode
-                      ? t("coachLiveFinishSub", { name: selectedClient?.name || "" })
+                      ? t(coachLiveRetro ? "coachLiveFinishSubPast" : "coachLiveFinishSub", { name: selectedClient?.name || "", date: coachLiveDateLabel })
                       : paceZh ? "核对、评分，然后保存 💪" : "Review, rate, and save 💪"}
                   </p>
 
@@ -23131,6 +23181,29 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                           </strong>
                         </div>
                       ))}
+                    </div>
+                  )}
+
+                  {/* Coach live: session length is typed (or corrected), since a
+                      session entered afterwards has no clock to read. */}
+                  {coachLiveMode && (
+                    <div className="finishRpeBlock finishHrBlock">
+                      <h3>{t("coachLiveDuration")}</h3>
+                      <p className="finishRpeHint">{t("coachLiveDurationHint")}</p>
+                      <div className="finishHrFields">
+                        <label className="finishSetField">
+                          <input
+                            inputMode="numeric"
+                            aria-label={t("coachLiveDuration")}
+                            value={finishDurationMin > 0 ? String(finishDurationMin) : ""}
+                            placeholder="—"
+                            onChange={(e) =>
+                              setFinishDurationMin(Math.min(600, Number(e.target.value.replace(/\D/g, "").slice(0, 3)) || 0))
+                            }
+                          />
+                          <span>{t("coachLiveDurationUnit")}</span>
+                        </label>
+                      </div>
                     </div>
                   )}
 

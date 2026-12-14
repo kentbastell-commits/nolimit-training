@@ -683,3 +683,23 @@ fieldset.exerciseSetRows {
   margin-bottom: 10px;
   font-weight: 800;
 }
+
+/* Coach live: quiet secondary controls beside the athlete's own. */
+.coachLiveOverlay .setRemoveButton {
+  margin-top: 8px;
+  color: #8a1c1c;
+  border-color: rgba(138, 28, 28, 0.35);
+}
+.coachLivePlanEdit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 4px 0 12px;
+}
+.coachLivePlanEdit small {
+  flex: 1 1 180px;
+  color: #6a675f;
+  font-size: 13px;
+  line-height: 1.35;
+}

@@ -52,6 +52,10 @@ export default function WorkoutPlayerModal({
   // renders; `coachLive` then swaps the athlete-only wording and extras.
   coachLive,
   coachLiveClientName,
+  coachLiveRetro,
+  coachLiveDateLabel,
+  removeWorkoutSet,
+  editCoachLivePlan,
   startCoachLive,
   formVideoPct,
   isExerciseFullyLogged,
@@ -245,7 +249,7 @@ export default function WorkoutPlayerModal({
                   )}
                   {coachLive && (
                     <span className="coachReviewBadge coachLiveBadge">
-                      {t("coachLiveBadge", { name: coachLiveClientName })}
+                      {t(coachLiveRetro ? "coachLiveBadgePast" : "coachLiveBadge", { name: coachLiveClientName })}
                     </span>
                   )}
                   <div className="workoutHeaderMeta">
@@ -331,9 +335,9 @@ export default function WorkoutPlayerModal({
                     <div className="coachLiveStart">
                       <button type="button" className="goldButton coachLiveStartBtn" onClick={startCoachLive}>
                         <Play size={18} fill="currentColor" aria-hidden="true" />
-                        {t("coachLiveStart")}
+                        {t(coachLiveRetro ? "coachLiveStartPast" : "coachLiveStart")}
                       </button>
-                      <p>{t("coachLiveStartHint", { name: coachLiveClientName })}</p>
+                      <p>{t(coachLiveRetro ? "coachLiveStartPastHint" : "coachLiveStartHint", { name: coachLiveClientName, date: coachLiveDateLabel })}</p>
                     </div>
                   )}
 
@@ -342,6 +346,12 @@ export default function WorkoutPlayerModal({
                   (!isClientPortal || !workoutLoggingStarted) && (
                   <section className="workoutGlancePanel">
                     <h3>{t("atAGlance")}</h3>
+                    {coachLive && editCoachLivePlan && (
+                      <div className="coachLivePlanEdit">
+                        <button type="button" className="outlineButton" onClick={editCoachLivePlan}>{t("coachLiveEditPlan")}</button>
+                        <small>{t("coachLiveEditPlanHint")}</small>
+                      </div>
+                    )}
                     {isClientPortal &&
                       (() => {
                         const score = latestReadiness();
@@ -1957,6 +1967,17 @@ export default function WorkoutPlayerModal({
                             onClick={() => addWorkoutSet(exercise.id || exercise.exerciseId)}
                           >
                             + {t("addSet")}
+                          </button>
+                        )}
+                        {/* Coach live: fewer sets were done than planned. */}
+                        {coachLive && removeWorkoutSet && !draftPreview &&
+                          new Set(setLogs.filter((l: any) => (l.occurrenceId ? l.occurrenceId === (exercise.id || exercise.exerciseId) : l.exerciseId === (exercise.id || exercise.exerciseId))).map((l: any) => Number(l.setNumber))).size > 1 && (
+                          <button
+                            type="button"
+                            className="setAddButton setRemoveButton"
+                            onClick={() => removeWorkoutSet(exercise.id || exercise.exerciseId)}
+                          >
+                            − {t("coachLiveRemoveSet")}
                           </button>
                         )}
 

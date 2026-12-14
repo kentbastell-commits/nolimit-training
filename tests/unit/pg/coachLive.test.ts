@@ -121,3 +121,27 @@ describe("finishing a session in coach live mode", () => {
     expect(await rows("select * from form_videos")).toHaveLength(0);
   });
 });
+
+describe("entering a missed session afterwards", () => {
+  it("saves a past-dated session on its planned day with the typed length, changed set count and load", async () => {
+    const planned = Date.parse("2026-11-30T00:00:00+08:00");
+    await pool.query("update assigned_workouts set scheduled_date = $1 where assigned_workout_id = 'AW-1'", [planned]);
+    // Three sets were done where two were planned (one added), the last with no numbers.
+    const done = [
+      { ...logs[0] },
+      { ...logs[1], actualReps: "8", actualWeight: "42.5", completed: true },
+      { ...logs[1], setNumber: 3, actualReps: "", actualWeight: "", completed: true, extra: true },
+    ];
+    const res = await save(payload({ workoutDate: "2026-11-30", logs: done, sessionRpe: 7, sessionDurationMin: 75, coachLive: true, clientName: "Li Meini", coachSessionNote: "" }));
+    expect(res.statusCode).toBe(200);
+    const [workout] = await rows("select * from assigned_workouts where assigned_workout_id = 'AW-1'");
+    expect(workout).toMatchObject({ completion_status: "Completed", coach_reviewed: true, session_rpe: 7, session_duration: 75, session_load: 525 });
+    // The session stays on the day it was planned for.
+    expect(Number(workout.scheduled_date)).toBe(planned);
+    const saved = await rows("select set_number, actual_reps, actual_weight, completed, date from workout_logs where assigned_workout_id = 'AW-1' order by set_number");
+    expect(saved.map((item: any) => [item.set_number, item.actual_reps, item.actual_weight, item.completed])).toEqual([[1, 8, 40, true], [2, 8, 42.5, true], [3, null, null, true]]);
+    expect(saved.every((item: any) => Number(item.date) === planned)).toBe(true);
+    // No session note typed: no empty feedback entry is filed.
+    expect(await rows("select * from form_videos")).toHaveLength(0);
+  });
+});
