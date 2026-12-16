@@ -424,9 +424,12 @@ export default function FrameMarkup({ source, doc, title, onDone, onClose }: {
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     root.current?.focus();
+    // No second scrollbar from the review page behind.
+    const page = document.documentElement, overflow = page.style.overflow;
+    page.style.overflow = "hidden";
     const handler = (event: KeyboardEvent) => onKey.current(event);
     window.addEventListener("keydown", handler, true);
-    return () => { window.removeEventListener("keydown", handler, true); before?.focus?.(); };
+    return () => { page.style.overflow = overflow; window.removeEventListener("keydown", handler, true); before?.focus?.(); };
   }, []);
 
   const hint = tool === "angle" ? `fmkHintAngle${anglePoints + 1}` : !touched ? "fmkHintStart" : tool === "text" ? "fmkHintText" : tool === "spot" && !hist.now.some(s => s.kind === "spot") ? "fmkHintSpot" : tool === "move" && !selected ? "fmkHintMove" : "";
@@ -439,7 +442,7 @@ export default function FrameMarkup({ source, doc, title, onDone, onClose }: {
   const zhUi = i18n.language.startsWith("zh");
 
   return <PortalToApp>
-    <div className="fmk" ref={root} role="dialog" aria-modal="true" aria-label={`${t("fmkTitle")}: ${title}`} tabIndex={-1}>
+    <div className="fmk" ref={root} style={{ "--ratio": frame ? frame.width / frame.height : 9 / 16 } as CSSProperties} role="dialog" aria-modal="true" aria-label={`${t("fmkTitle")}: ${title}`} tabIndex={-1}>
       <header className="fmkTop">
         <button type="button" className="fmkIcon" aria-label={t("fmkClose")} title={t("fmkClose")} onClick={askClose}><X aria-hidden="true" /></button>
         <div className="fmkName"><strong>{title}</strong></div>

@@ -73,13 +73,33 @@
 .fmkConfirm > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 360px; padding: 20px; border-radius: 18px; background: #232327; }
 .app .fmkConfirm strong { flex: 1 0 100%; margin-bottom: 10px; color: #f4f2ec !important; font-size: 17px; }
 
-/* Laptop: colour and tools share one line. */
-@media (min-width: 1100px) and (min-height: 521px) {
-  .fmkDock { display: flex; justify-content: center; gap: 14px; padding-bottom: 14px; }
-  .fmkStyles { width: auto; padding: 4px 8px; min-height: 62px; box-sizing: border-box; border-radius: 18px; background: #1c1c20; }
-  .app .fmk .fmkColor, .app .fmk .fmkSize { flex: none; width: 36px; }
-  .fmkColor[aria-pressed="true"] i { box-shadow: 0 0 0 3px #1c1c20, 0 0 0 5px #f4f2ec; }
-  .fmkTools { width: 600px; flex: none; }
+/* Computer: athletes film upright, so the picture takes the full height and
+   everything else sits in one panel right beside it. The stage is only as wide
+   as the clip needs (--ratio = width / height), which keeps the tools close. */
+@media (min-width: 900px) and (min-height: 521px) {
+  .fmk { grid-template-columns: minmax(0, max(520px, calc(100dvh * var(--ratio, .5625) + 80px))) 320px; grid-template-rows: auto auto minmax(0, 1fr); justify-content: center; }
+  .fmkStage { grid-column: 1; grid-row: 1 / -1; }
+  .fmkTop, .fmkFrames, .fmkDock { grid-column: 2; box-sizing: border-box; padding-left: 16px; padding-right: 16px; }
+  .fmkTop { flex-wrap: wrap; gap: 8px 4px; padding-top: 12px; }
+  .fmkName { flex: 1 0 calc(100% - 60px); }
+  .app .fmk .fmkTop .fmkDone { flex: 1; }
+  .fmkFrames { flex-wrap: wrap; justify-content: space-between; align-self: start; padding-top: 14px; }
+  .app .fmk .fmkFrames input { flex: 1 0 100%; order: -1; margin: 0; height: 36px; }
+  .app .fmk .fmkFrames button { width: 52px; background: #1c1c20 !important; }
+  .app .fmk .fmkFrames button:hover { background: #28282d !important; }
+  .app .fmk .fmkFrames time { text-align: center; }
+  .fmkFrames button:nth-of-type(n + 3) { order: 1; }
+  .fmkDock { align-content: start; gap: 14px; padding-top: 18px; overflow-y: auto; }
+  .fmkStyles { flex-wrap: wrap; }
+  .app .fmk .fmkColor { flex: 0 0 16%; max-width: none; height: 44px; }
+  .fmkColor i { width: 26px; height: 26px; }
+  .app .fmk .fmkSize { flex: 1 0 22%; max-width: none; height: 40px; }
+  .fmkRule { display: none; }
+  .fmkTools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .app .fmk .fmkTools button { min-height: 62px; }
+  .app .fmk .fmkTools em { font-size: 12px; }
+  /* Over the panel, so the spot being labelled stays in view. */
+  .fmkNote { position: absolute; grid-column: 2 / 3; grid-row: 1 / -1; inset: 8px 8px auto; transform: none; width: auto; margin: 0; max-height: calc(100dvh - 16px); }
 }
 /* Phone on its side: tools move to a rail so the picture keeps the height. */
 @media (max-height: 520px) and (orientation: landscape) {
