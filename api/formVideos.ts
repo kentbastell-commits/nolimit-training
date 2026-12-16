@@ -8,6 +8,10 @@ import {
 } from "../server/db/repositories/formVideos.ts";
 import { notifyVideoReply } from "../server/wechat/subscribe.ts";
 
+// A reply can carry a few marked-up frames; only our own "fm-" uploads.
+const MAX_REPLY_IMAGES = 8;
+const REPLY_IMAGE = /^(https?:\/\/[^/]+)?\/uploads\/fm-[a-f0-9]+\.(jpg|jpeg|png|webp)$/i;
+
 // Form-video review flow (premium tier: online / in-person clients).
 // GET   -> list videos (coach review queue + athlete status)
 // POST  -> athlete submits a video's metadata (file already uploaded)
@@ -84,19 +88,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === "PUT") {
       if (!coachKeyOk(req as never))
         return res.status(401).json({ error: "Coach access key required" });
-      const { recordId, coachReply, status, coachReplyAudioUrl, silent } = req.body || {};
+      const { recordId, coachReply, status, coachReplyAudioUrl, coachReplyImages, silent } = req.body || {};
       if (!recordId) return res.status(400).json({ error: "recordId required" });
       // Only our own uploads may be attached as a voice note.
       if (coachReplyAudioUrl && !/^(https?:\/\/[^/]+)?\/uploads\/fa-[a-f0-9]+\.(m4a|mp4|webm|ogg|mp3|wav)$/i.test(String(coachReplyAudioUrl)))
         return res.status(400).json({ error: "Invalid voice note URL" });
+      if (coachReplyImages !== undefined && (!Array.isArray(coachReplyImages) || coachReplyImages.length > MAX_REPLY_IMAGES
+        || coachReplyImages.some((url: unknown) => typeof url !== "string" || !REPLY_IMAGE.test(url))))
+        return res.status(400).json({ error: "Invalid picture list" });
 
-      const result = await reviewFormVideo({ recordId, coachReply, status, coachReplyAudioUrl });
+      const result = await reviewFormVideo({ recordId, coachReply, status, coachReplyAudioUrl, coachReplyImages });
       if (!result.success) return res.status(500).json(result);
       // A real reply (not a bare "mark reviewed") earns the athlete a WeChat
       // 训练总结通知 push — best-effort, after the save has already landed.
       const video = result.video as Parameters<typeof notifyVideoReply>[0] | undefined;
       // `silent` = written in coach live mode with the athlete standing there.
-      if (!silent && video?.clientId && (String(coachReply || "").trim() || coachReplyAudioUrl)) void notifyVideoReply(video);
+      if (!silent && video?.clientId && (String(coachReply || "").trim() || coachReplyAudioUrl || coachReplyImages?.length)) void notifyVideoReply(video);
       return res.status(200).json({ success: true });
     }
 

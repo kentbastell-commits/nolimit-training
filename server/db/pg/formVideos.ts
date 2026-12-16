@@ -42,6 +42,7 @@ export async function listFormVideos(): Promise<FormVideoDTO[]> {
       coachReply: str(r.coachReply),
       coachReplyCn: str(r.coachReplyCn),
       coachReplyAudioUrl: str(r.coachReplyAudioUrl),
+      coachReplyImages: Array.isArray(r.coachReplyImages) ? r.coachReplyImages : [],
     }))
     .map(video => resolveVideoSession(video, assignments))
     .sort((a, b) => b.submittedAt - a.submittedAt);
@@ -113,6 +114,7 @@ export async function reviewFormVideo(
     reviewedAt: Date.now(),
   };
   if (input.coachReplyAudioUrl !== undefined) set.coachReplyAudioUrl = input.coachReplyAudioUrl || null;
+  if (input.coachReplyImages !== undefined) set.coachReplyImages = input.coachReplyImages.length ? input.coachReplyImages : null;
   if (input.coachReply !== undefined) {
     set.coachReply = String(input.coachReply);
     // A new reply replaces the old mirror; the fill below rebuilds it.

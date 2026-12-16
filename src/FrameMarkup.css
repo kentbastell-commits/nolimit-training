@@ -1,0 +1,98 @@
+/* Forced-dark surface with its own ink. The coach theme repaints generic
+   spans/buttons with !important, so this file answers in kind, scoped to .fmk. */
+.fmk { position: fixed; inset: 0; z-index: 4600; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: #0e0e10; color: #f4f2ec; height: 100dvh; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; outline: none; text-align: left; }
+.fmk button { font: inherit; cursor: pointer; border: 0; margin: 0; min-width: 0; box-shadow: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.fmk button:disabled { opacity: .35; cursor: default; }
+.fmk button:focus-visible, .fmk input:focus-visible { outline: 2px solid #f0c46c; outline-offset: 2px; }
+.fmk svg { width: 20px; height: 20px; stroke-width: 2.1; flex: none; display: block; }
+.fmkSr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.fmkTop { display: flex; align-items: center; gap: 4px; padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 6px calc(6px + env(safe-area-inset-left)); min-width: 0; }
+.fmkName { flex: 1; min-width: 0; }
+.app .fmkName strong { display: block; color: #f4f2ec !important; font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app .fmk .fmkIcon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: transparent !important; color: #f4f2ec !important; padding: 0; }
+.app .fmk .fmkIcon:not(:disabled):hover { background: #232327 !important; }
+.app .fmk .fmkDone { min-height: 44px; padding: 0 18px; border-radius: 12px; background: #d8a647 !important; color: #17130a !important; font-weight: 750; margin-left: 6px; white-space: nowrap; }
+.app .fmk .fmkPlain { min-height: 44px; padding: 0 14px; border-radius: 12px; background: transparent !important; color: #f4f2ec !important; font-weight: 600; }
+
+.fmkStage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #000; }
+.fmkCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; display: block; }
+.fmkCanvas--move { cursor: default; }
+.fmkCanvas--text { cursor: text; }
+.fmkLoupe { display: none; position: absolute; top: 10px; width: 116px; height: 116px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, .6); pointer-events: none; }
+.app .fmk .fmkHint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; margin: 0; padding: 8px 14px; border-radius: 999px; background: rgba(14, 14, 16, .84); color: #f4f2ec !important; font-size: 13px; line-height: 1.35; text-align: center; pointer-events: none; }
+.app .fmk .fmkStatus { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: #c9c5ba !important; font-size: 15px; pointer-events: none; }
+.app .fmk .fmkStatus--bad { inset: auto 12px 12px; padding: 12px 14px; border-radius: 12px; background: #4a1714; color: #ffe3df !important; }
+.app .fmk .fmkFit { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; background: rgba(14, 14, 16, .84) !important; color: #f4f2ec !important; font-size: 13px; font-variant-numeric: tabular-nums; }
+.fmk .fmkFit svg { width: 16px; height: 16px; }
+.fmkPill { position: absolute; transform: translateX(-50%); display: flex; border-radius: 14px; background: #232327; box-shadow: 0 6px 22px rgba(0, 0, 0, .55); overflow: hidden; }
+.app .fmk .fmkPill button { width: 48px; height: 44px; display: grid; place-items: center; background: transparent !important; color: #f4f2ec !important; padding: 0; }
+.app .fmk .fmkPill button:hover { background: #34343a !important; }
+
+.fmkFrames { display: flex; align-items: center; gap: 2px; padding: 4px calc(10px + env(safe-area-inset-right)) 2px calc(6px + env(safe-area-inset-left)); width: 100%; max-width: 900px; box-sizing: border-box; justify-self: center; }
+.app .fmk .fmkFrames button { width: 40px; height: 44px; display: grid; place-items: center; flex: none; padding: 0; border-radius: 10px; background: transparent !important; color: #d9d5ca !important; }
+.app .fmk .fmkFrames input { flex: 1; min-width: 0; width: auto; height: 44px; margin: 0 6px; padding: 0; background: transparent !important; border: 0; touch-action: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
+/* Own track: Safari's default one is black on black. */
+.fmkFrames input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #d8a647 var(--at, 0%), #55555e var(--at, 0%)); }
+.fmkFrames input::-moz-range-track { height: 6px; border-radius: 3px; background: #55555e; }
+.fmkFrames input::-moz-range-progress { height: 6px; border-radius: 3px; background: #d8a647; }
+.fmkFrames input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 0; border-radius: 50%; background: #f4f2ec; box-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.fmkFrames input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #f4f2ec; }
+.app .fmk .fmkFrames time { flex: none; min-width: 54px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: #a8a499 !important; }
+
+.fmkDock { display: grid; gap: 6px; justify-items: center; padding: 4px calc(6px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left)); min-width: 0; }
+.fmkStyles { display: flex; align-items: center; justify-content: center; gap: 1px; width: 100%; max-width: 440px; }
+.app .fmk .fmkColor, .app .fmk .fmkSize { flex: 1 1 0; max-width: 44px; height: 40px; display: grid; place-items: center; padding: 0; border-radius: 10px; background: transparent !important; }
+.fmkColor i { display: block; width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .28); }
+.fmkColor[aria-pressed="true"] i { box-shadow: 0 0 0 3px #0e0e10, 0 0 0 5px #f4f2ec; }
+.fmkRule { flex: none; width: 1px; height: 22px; margin: 0 5px; background: #3a3a40; }
+.fmkSize i { display: block; width: 20px; border-radius: 9px; background: #a8a499; }
+.app .fmk .fmkSize[aria-pressed="true"] { background: #2c2c31 !important; }
+.fmkSize[aria-pressed="true"] i { background: #f4f2ec; }
+.fmkDash i { height: 0; background: none !important; border-top: 3px dashed #a8a499; border-radius: 0; }
+.fmkDash[aria-pressed="true"] i { border-color: #f4f2ec; }
+.fmkTools { display: flex; gap: 2px; width: 100%; max-width: 640px; padding: 4px; box-sizing: border-box; border-radius: 18px; background: #1c1c20; }
+.app .fmk .fmkTools button { flex: 1 1 0; min-height: 54px; display: grid; justify-items: center; align-content: center; gap: 4px; padding: 0; border-radius: 14px; background: transparent !important; color: #c9c5ba !important; }
+.app .fmk .fmkTools em { font-style: normal; font-size: 11px; line-height: 1; white-space: nowrap; color: inherit !important; }
+.app .fmk .fmkTools button:hover { background: #28282d !important; }
+.app .fmk .fmkTools button[aria-pressed="true"] { background: #f4f2ec !important; color: #17130a !important; }
+
+/* Notes open under the header so a phone keyboard never covers the field. */
+.fmkNote { position: absolute; z-index: 2; top: calc(60px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 20px)); box-sizing: border-box; display: grid; gap: 12px; padding: 14px; border-radius: 18px; background: #232327; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); max-height: calc(100% - 70px); overflow-y: auto; }
+.app .fmk .fmkNote label span { display: block; margin-bottom: 6px; color: #c9c5ba !important; font-size: 13px; }
+.app .fmk .fmkNote input { width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid #4a4a52; background: #0e0e10 !important; color: #f4f2ec !important; font: inherit; font-size: 17px; user-select: text; -webkit-user-select: text; }
+.app .fmk .fmkNote input::placeholder { color: #8d897f; }
+.fmkChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.app .fmk .fmkChips button { min-height: 40px; min-width: 40px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; background: #34343a !important; color: #f4f2ec !important; font-size: 14px; }
+.app .fmk .fmkChips small { color: #a8a499 !important; font-size: 12px; }
+.fmkNote footer { display: flex; align-items: center; }
+.fmkCueLanguage { display: flex; margin-right: auto; padding: 3px; border-radius: 12px; background: #0e0e10; }
+.app .fmk .fmkCueLanguage button { min-height: 38px; min-width: 48px; padding: 0 8px; border-radius: 9px; background: transparent !important; color: #a8a499 !important; font-size: 13px; }
+.app .fmk .fmkCueLanguage button[aria-pressed="true"] { background: #34343a !important; color: #f4f2ec !important; }
+.fmkConfirm { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .6); }
+.fmkConfirm > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 360px; padding: 20px; border-radius: 18px; background: #232327; }
+.app .fmkConfirm strong { flex: 1 0 100%; margin-bottom: 10px; color: #f4f2ec !important; font-size: 17px; }
+
+/* Laptop: colour and tools share one line. */
+@media (min-width: 1100px) and (min-height: 521px) {
+  .fmkDock { display: flex; justify-content: center; gap: 14px; padding-bottom: 14px; }
+  .fmkStyles { width: auto; padding: 4px 8px; min-height: 62px; box-sizing: border-box; border-radius: 18px; background: #1c1c20; }
+  .app .fmk .fmkColor, .app .fmk .fmkSize { flex: none; width: 36px; }
+  .fmkColor[aria-pressed="true"] i { box-shadow: 0 0 0 3px #1c1c20, 0 0 0 5px #f4f2ec; }
+  .fmkTools { width: 600px; flex: none; }
+}
+/* Phone on its side: tools move to a rail so the picture keeps the height. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .fmk { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .fmkTop { grid-column: 1 / -1; padding-top: calc(2px + env(safe-area-inset-top)); padding-bottom: 2px; }
+  .fmkStage { grid-column: 1; grid-row: 2; }
+  .fmkFrames { grid-column: 1; grid-row: 3; padding-top: 0; padding-bottom: env(safe-area-inset-bottom); }
+  .fmkDock { grid-column: 2; grid-row: 2 / 4; width: 178px; box-sizing: content-box; align-content: start; gap: 4px; overflow-y: auto; }
+  .fmkTools { flex-wrap: wrap; order: -1; }
+  .app .fmk .fmkTools button { flex: 1 0 30%; min-height: 48px; }
+  .fmkStyles { flex-wrap: wrap; }
+  .app .fmk .fmkColor { flex: 0 0 28px; height: 38px; }
+  .app .fmk .fmkSize { flex: 1 0 22%; height: 34px; }
+  .fmkRule { display: none; }
+  .fmkNote { top: 6px; max-height: calc(100% - 12px); }
+}

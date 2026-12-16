@@ -87,3 +87,48 @@ describe("coach voice notes", () => {
     expect(sent[0].touser).toBe("o-bob");
   });
 });
+
+describe("marked-up frames on a reply", () => {
+  const one = "/uploads/fm-0123456789abcdef01234567.jpg", two = "/uploads/fm-89abcdef0123456701234567.jpg";
+  beforeEach(async () => {
+    await pool.query(`insert into form_videos (video_id, client_id, exercise_name, status) values ('FV-1', 'CL-9001', 'Squat', 'New')`);
+  });
+  const listed = async () => (await call("GET", {}, { clientId: "CL-9001" })).body.videos[0];
+
+  it("saves them in order, keeps them on a text edit and clears them on request", async () => {
+    expect((await listed()).coachReplyImages).toEqual([]);
+    expect((await call("PUT", { recordId: "FV-1", status: "Reviewed", coachReplyImages: [two, one] })).statusCode).toBe(200);
+    expect(await listed()).toMatchObject({ status: "Reviewed", coachReplyImages: [two, one] });
+    await call("PUT", { recordId: "FV-1", coachReply: "Knees out", status: "Reviewed" });
+    expect(await listed()).toMatchObject({ coachReply: "Knees out", coachReplyImages: [two, one] });
+    await call("PUT", { recordId: "FV-1", status: "Reviewed", coachReplyImages: [] });
+    expect((await listed()).coachReplyImages).toEqual([]);
+  });
+
+  it.each([
+    ["another site", ["https://evil.example/x.jpg"]],
+    ["another kind of upload", ["/uploads/fv-0123456789abcdef01234567.mp4"]],
+    ["a script address", ["javascript:alert(1)"]],
+    ["not a list", one],
+    ["too many", Array(9).fill(one)],
+    ["not text", [{ url: one }]],
+  ])("refuses %s and saves nothing", async (_name, coachReplyImages) => {
+    const res = await call("PUT", { recordId: "FV-1", coachReply: "x", status: "Reviewed", coachReplyImages });
+    expect(res.statusCode).toBe(400);
+    expect((await rows("select status, coach_reply, coach_reply_images from form_videos"))[0]).toEqual({ status: "New", coach_reply: null, coach_reply_images: null });
+  });
+
+  it("pushes 'coach replied' for a picture-only reply", async () => {
+    vi.stubEnv("WECHAT_MINI_APPID", "wx-test");
+    vi.stubEnv("WECHAT_MINI_SECRET", "secret");
+    await pool.query(`insert into wx_subscribe_credits (credit_id, client_id, template_type, granted_at) values ('WXC-1', 'CL-9001', 'summary', 1)`);
+    const sent: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) => {
+      if (String(url).includes("/cgi-bin/token")) return new Response(JSON.stringify({ access_token: "tok", expires_in: 7200 }));
+      sent.push(JSON.parse(String(init?.body || "{}")));
+      return new Response(JSON.stringify({ errcode: 0 }));
+    }));
+    await call("PUT", { recordId: "FV-1", status: "Reviewed", coachReplyImages: [one] });
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+  });
+});

@@ -808,6 +808,14 @@ data between them, never "borrow" a table ID across products.
     misbehaves); and a deploy that includes a migration is verified by
     querying information_schema for the new column/table on PROD, never by
     the migrate step's exit code or its success line.
+    Corollary (2026-12-16): `drizzle-kit generate` diffs against the newest
+    `meta/*_snapshot.json`, and migrations 0025-0040 were hand-written without
+    one, so a one-column change generated a 150-line file re-creating live
+    tables. Read the generated SQL before anything runs; cut it to your own
+    statement, keep the generated journal `when` and the new snapshot (0041 is
+    the fresh baseline). Also never name two modules apart by letter case only
+    (`frameMarkup.ts` / `FrameMarkup.tsx`): Windows resolves both imports to
+    the same file.
 
 58. **The dashboard that summed its round-trips** — company-ops dashboard
     sections were each added as another sequential `await listOptional(...)`

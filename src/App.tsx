@@ -204,6 +204,7 @@ import CoachKeyGate from "./CoachKeyGate";
 import LandingPage from "./LandingPage";
 import type { CelebrationVariant } from "./Celebration";
 import { reportClientEvent } from "./telemetry";
+import { clearSentMarkup, markupImagesFor } from "./markupDrafts";
 
 // A shared loading placeholder for code-split routes.
 function PageFallback() {
@@ -695,7 +696,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       clientName: string;
       exerciseName: string;
       workoutName: string;
-      assignedWorkoutId?: string; workoutDate?: string; workoutNameCn?: string; submittedAt?: number; reviewedAt?: number; coachReply?: string; coachReplyCn?: string; coachReplyAudioUrl?: string;
+      assignedWorkoutId?: string; workoutDate?: string; workoutNameCn?: string; submittedAt?: number; reviewedAt?: number; coachReply?: string; coachReplyCn?: string; coachReplyAudioUrl?: string; coachReplyImages?: string[];
       videoUrl: string;
       status: string;
     }>
@@ -721,10 +722,12 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activePage, coachBackgroundReady]);
-  const reviewFormVideo = async (recordId: string, extras?: { audioUrl?: string }) => {
+  // Resolves to false when nothing was saved, so the card keeps its voice note.
+  const reviewFormVideo = async (recordId: string, extras?: { audioUrl?: string }): Promise<boolean> => {
     const key = `video:${recordId}`;
-    if (coachWriteInFlightRef.current.has(key)) return;
+    if (coachWriteInFlightRef.current.has(key)) return false;
     coachWriteInFlightRef.current.add(key);
+    const images = markupImagesFor(recordId);
     try {
       const res = await fetch("/api/formVideos", {
         method: "PUT",
@@ -734,19 +737,23 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
           coachReply: formVideoReplies[recordId] ?? reviewFormVideos.find(v => v.recordId === recordId)?.coachReply ?? "",
           status: "Reviewed",
           ...(extras?.audioUrl ? { coachReplyAudioUrl: extras.audioUrl } : {}),
+          ...(images ? { coachReplyImages: images } : {}),
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || "failed");
       setReviewFormVideos((cur) =>
         cur.map((v) =>
-          v.recordId === recordId ? { ...v, status: "Reviewed", coachReply: formVideoReplies[recordId] ?? v.coachReply ?? "", coachReplyCn: "", coachReplyAudioUrl: extras?.audioUrl || v.coachReplyAudioUrl, reviewedAt: Date.now() } : v
+          v.recordId === recordId ? { ...v, status: "Reviewed", coachReply: formVideoReplies[recordId] ?? v.coachReply ?? "", coachReplyCn: "", coachReplyAudioUrl: extras?.audioUrl || v.coachReplyAudioUrl, coachReplyImages: images ?? v.coachReplyImages, reviewedAt: Date.now() } : v
         )
       );
       setFormVideoReplies(current => { const next = { ...current }; delete next[recordId]; return next; });
+      clearSentMarkup(recordId, images);
       notify(t("coachVideoReviewed"), "success");
+      return true;
     } catch {
       notify(t("coachReplyFailed"), "error");
+      return false;
     } finally {
       coachWriteInFlightRef.current.delete(key);
     }
@@ -762,18 +769,21 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     let failed = 0;
     try {
       for (const recordId of recordIds) {
+        // Frames drawn on one of these clips go out with that clip only.
+        const images = markupImagesFor(recordId);
         try {
           const res = await fetch("/api/formVideos", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ recordId, coachReply: reply, status: "Reviewed", ...(extras?.audioUrl ? { coachReplyAudioUrl: extras.audioUrl } : {}) }),
+            body: JSON.stringify({ recordId, coachReply: reply, status: "Reviewed", ...(extras?.audioUrl ? { coachReplyAudioUrl: extras.audioUrl } : {}), ...(images ? { coachReplyImages: images } : {}) }),
           });
           const data = await res.json();
           if (!res.ok || !data.success) throw new Error(data.error || "failed");
           setReviewFormVideos((cur) =>
-            cur.map((v) => (v.recordId === recordId ? { ...v, status: "Reviewed", coachReply: reply, coachReplyCn: "", coachReplyAudioUrl: extras?.audioUrl || v.coachReplyAudioUrl, reviewedAt: Date.now() } : v))
+            cur.map((v) => (v.recordId === recordId ? { ...v, status: "Reviewed", coachReply: reply, coachReplyCn: "", coachReplyAudioUrl: extras?.audioUrl || v.coachReplyAudioUrl, coachReplyImages: images ?? v.coachReplyImages, reviewedAt: Date.now() } : v))
           );
           setFormVideoReplies((current) => { const next = { ...current }; delete next[recordId]; return next; });
+          clearSentMarkup(recordId, images);
         } catch {
           failed += 1;
         }
@@ -1221,7 +1231,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     for (const group of groupWorkoutVideos(portalVideoReplies)) {
       items.push({ id: `fv-${group.videos[0].id}`, kind: "video",
         title: `${paceZh ? group.workoutNameCn || group.workoutName || "训练反馈" : group.workoutName || "Workout feedback"} · ${group.dateBasis === "upload" ? (paceZh ? "上传 " : "Uploaded ") : ""}${group.date}`,
-        body: group.videos.map(v => `${v.exerciseName}\n${v.coachReply}`).join("\n\n"), at: group.latest });
+        body: group.videos.map(v => `${v.exerciseName}\n${[v.coachReply, v.coachReplyImages?.length ? t("fmkPictures") : "", v.coachReplyAudioUrl ? t("fmkVoiceNote") : ""].filter(Boolean).join(" · ")}`).join("\n\n"), at: group.latest });
     }
     return items.sort((a, b) => b.at - a.at).slice(0, 12);
   };
@@ -1235,7 +1245,8 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
         const mine = data.videos
           .filter(
             (v: any) =>
-              v.coachReply &&
+              // A voice note or a marked-up frame is a reply too.
+              (v.coachReply || v.coachReplyAudioUrl || v.coachReplyImages?.length) &&
               (v.clientId === selectedClient.clientCode ||
                 v.clientId === selectedClient.id)
           )

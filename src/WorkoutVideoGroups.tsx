@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import ReviewVideo from "./ReviewVideo";
+import MarkupReply, { MarkupPictures } from "./MarkupReply";
+import { useMarkupPending } from "./markupDrafts";
+import type { MarkupSource } from "./FrameMarkup";
 import { groupWorkoutVideos, isVideoPending, type WorkoutVideo } from "./videoSessionGrouping";
 import "./WorkoutVideoGroups.css";
 
 export type ReplyExtras = { audioUrl?: string };
+/** Resolves to false when the reply was not saved. Marked-up frames travel via markupDrafts. */
+type OnReview = (id: string, extras?: ReplyExtras) => unknown;
 
 // `open` on <details> is a controlled attribute in React: passing
 // `pending > 0` folded a session the instant the coach reviewed its last
@@ -105,9 +110,10 @@ export function VoiceReply({ zh, audioUrl, onChange }: { zh: boolean; audioUrl: 
 }
 
 function CoachReplyBlock({ zh, video }: { zh: boolean; video: WorkoutVideo }) {
-  if (!video.coachReply && !video.coachReplyCn && !video.coachReplyAudioUrl) return null;
+  if (!video.coachReply && !video.coachReplyCn && !video.coachReplyAudioUrl && !video.coachReplyImages?.length) return null;
   return <blockquote><strong>{zh ? "教练反馈" : "Coach feedback"}</strong>
     {video.coachReplyAudioUrl && <audio controls preload="none" src={video.coachReplyAudioUrl} aria-label={zh ? "教练语音反馈" : "Coach voice note"} />}
+    <MarkupPictures urls={video.coachReplyImages} />
     {(video.coachReply || video.coachReplyCn) && <p>{zh ? video.coachReplyCn || video.coachReply : video.coachReply || video.coachReplyCn}</p>}
   </blockquote>;
 }
@@ -115,9 +121,11 @@ function CoachReplyBlock({ zh, video }: { zh: boolean; video: WorkoutVideo }) {
 // One reply for every pending clip in a session. Athletes who film each set
 // send 10-20 clips per workout; replying clip by clip is why 71 sat unanswered.
 function SessionReply({ zh, pending, onReviewMany }: { zh: boolean; pending: WorkoutVideo[]; onReviewMany: (ids: string[], reply: string, extras?: ReplyExtras) => void | Promise<void> }) {
+  const { t } = useTranslation();
+  const pictures = useMarkupPending(pending.map(v => v.recordId));
   const [text, setText] = useState(""); const [audioUrl, setAudioUrl] = useState(""); const [busy, setBusy] = useState(false);
   const n = pending.length;
-  const canSend = Boolean(text.trim() || audioUrl);
+  const canSend = Boolean(text.trim() || audioUrl) && !pictures;
   const send = async () => {
     if (!canSend || busy) return;
     setBusy(true);
@@ -130,27 +138,51 @@ function SessionReply({ zh, pending, onReviewMany }: { zh: boolean; pending: Wor
     <QuickReplies zh={zh} value={text} onPick={setText} />
     <textarea aria-label={zh ? "整节训练反馈" : "Session feedback"} placeholder={zh ? "写一条反馈，会发送到这次训练的每个待反馈视频…" : "Write one reply — it goes to every pending clip in this session…"} value={text} onChange={event => setText(event.target.value)} />
     <VoiceReply zh={zh} audioUrl={audioUrl} onChange={setAudioUrl} />
+    {pictures && <span className="markupWait" role="status">{t(pictures === "failed" ? "fmkFix" : "fmkWait")}</span>}
     <button type="button" className="rvGoldBtn" disabled={busy || !canSend} onClick={send}>{busy ? (zh ? "发送中…" : "Sending…") : (zh ? `发送并标记 ${n} 个已审核` : `Send to ${n} clip${n === 1 ? "" : "s"} & mark reviewed`)}</button>
   </div>;
 }
 
-function ClipReply({ zh, video, value, setValue, onReview }: { zh: boolean; video: WorkoutVideo; value: string; setValue: (next: string) => void; onReview?: (id: string, extras?: ReplyExtras) => void }) {
+function ClipReply({ zh, video, value, setValue, onReview }: { zh: boolean; video: WorkoutVideo; value: string; setValue: (next: string) => void; onReview?: OnReview }) {
+  const { t } = useTranslation();
   const [audioUrl, setAudioUrl] = useState("");
+  const pictures = useMarkupPending([video.recordId]);
+  const send = async () => {
+    const saved = await (audioUrl ? onReview?.(video.recordId, { audioUrl }) : onReview?.(video.recordId));
+    // Keep the recording when the reply did not go through.
+    if (saved !== false) setAudioUrl("");
+  };
   return <>
     <QuickReplies zh={zh} value={value} onPick={setValue} />
     <textarea aria-label={`${zh ? "反馈" : "Feedback"}: ${video.exerciseName || video.recordId}`} placeholder={zh ? "填写教练反馈…" : "Write coaching feedback…"} value={value} onChange={event => setValue(event.target.value)} />
     <VoiceReply zh={zh} audioUrl={audioUrl} onChange={setAudioUrl} />
-    <button type="button" className="rvGoldBtn" onClick={() => { if (audioUrl) onReview?.(video.recordId, { audioUrl }); else onReview?.(video.recordId); setAudioUrl(""); }}>{video.status === "Reviewed" ? (zh ? "更新反馈" : "Update feedback") : (zh ? "发送反馈并标记已审核" : "Send reply & mark reviewed")}</button>
+    {pictures && <span className="markupWait" role="status">{t(pictures === "failed" ? "fmkFix" : "fmkWait")}</span>}
+    <button type="button" className="rvGoldBtn" disabled={Boolean(pictures)} onClick={() => void send()}>{video.status === "Reviewed" ? (zh ? "更新反馈" : "Update feedback") : (zh ? "发送反馈并标记已审核" : "Send reply & mark reviewed")}</button>
   </>;
 }
 
 const statusLabel = (video: WorkoutVideo, zh: boolean) =>
   video.status === "Reviewed" ? (zh ? "已反馈" : "Reviewed") : video.status === "Reference" ? (zh ? "仅记录，未请求点评" : "Reference only") : (zh ? "等待教练反馈" : "Awaiting coach feedback");
 
+// The clip and its reply share one thing: the frame being drawn on.
+function VideoCard({ zh, coach, video, value, setValue, onReview }: { zh: boolean; coach: boolean; video: WorkoutVideo; value: string; setValue: (next: string) => void; onReview?: OnReview }) {
+  const [source, setSource] = useState<MarkupSource | null>(null);
+  const closeMarkup = useCallback(() => setSource(null), []);
+  return <article className={`workoutVideoCard${video.status === "Reference" ? " workoutVideoCard--reference" : ""}`}>
+    <header><h4>{video.exerciseName || (zh ? "动作视频" : "Exercise video")}</h4><span>{statusLabel(video, zh)}</span></header>
+    {video.videoUrl && <ReviewVideo url={video.videoUrl} title={video.exerciseName || "Workout video"} onMarkup={coach ? setSource : undefined} />}
+    {video.clientNote && <p className="workoutVideoNote">{coach ? video.clientNoteEn || video.clientNote : video.clientNote}</p>}
+    {/* The coach's pictures live in the strip below, where they can be changed. */}
+    <CoachReplyBlock zh={zh} video={coach ? { ...video, coachReplyImages: [] } : video} />
+    {coach && <MarkupReply recordId={video.recordId} sent={video.coachReplyImages} title={video.exerciseName || (zh ? "动作视频" : "Exercise video")} source={source} onSourceDone={closeMarkup} />}
+    {coach && <ClipReply zh={zh} video={video} value={value} setValue={setValue} onReview={onReview} />}
+  </article>;
+}
+
 export default function WorkoutVideoGroups({ videos, coach = false, replies = {}, setReplies, onReview, onReviewMany }: {
   videos: WorkoutVideo[]; coach?: boolean; replies?: Record<string, string>;
   setReplies?: (update: (previous: Record<string, string>) => Record<string, string>) => void;
-  onReview?: (id: string, extras?: ReplyExtras) => void;
+  onReview?: OnReview;
   onReviewMany?: (ids: string[], reply: string, extras?: ReplyExtras) => void | Promise<void>;
 }) {
   const { i18n } = useTranslation(); const zh = i18n.language.startsWith("zh");
@@ -160,13 +192,7 @@ export default function WorkoutVideoGroups({ videos, coach = false, replies = {}
       <div className="workoutVideoCounts"><span>{group.videos.length} {zh ? "项上传" : group.videos.length === 1 ? "upload" : "uploads"}</span><strong>{group.pending ? `${group.pending} ${zh ? "待反馈" : "awaiting feedback"}` : zh ? "已反馈" : "Reviewed"}</strong></div>
     </summary>
     {coach && onReviewMany && group.pending > 1 && <SessionReply zh={zh} pending={group.videos.filter(isVideoPending)} onReviewMany={onReviewMany} />}
-    <div className="workoutVideoCards">{group.videos.map(video => <article className={`workoutVideoCard${video.status === "Reference" ? " workoutVideoCard--reference" : ""}`} key={video.recordId}>
-      <header><h4>{video.exerciseName || (zh ? "动作视频" : "Exercise video")}</h4><span>{statusLabel(video, zh)}</span></header>
-      {video.videoUrl && <ReviewVideo url={video.videoUrl} title={video.exerciseName || "Workout video"} />}
-      {video.clientNote && <p className="workoutVideoNote">{coach ? video.clientNoteEn || video.clientNote : video.clientNote}</p>}
-      <CoachReplyBlock zh={zh} video={video} />
-      {coach && <ClipReply zh={zh} video={video} value={replies[video.recordId] ?? video.coachReply ?? ""} setValue={value => setReplies?.(previous => ({ ...previous, [video.recordId]: value }))} onReview={onReview} />}
-    </article>)}</div>
+    <div className="workoutVideoCards">{group.videos.map(video => <VideoCard key={video.recordId} zh={zh} coach={coach} video={video} value={replies[video.recordId] ?? video.coachReply ?? ""} setValue={value => setReplies?.(previous => ({ ...previous, [video.recordId]: value }))} onReview={onReview} />)}</div>
   </VideoGroup>)}</div>;
 }
 

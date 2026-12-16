@@ -4,7 +4,7 @@ export type WorkoutVideo = {
   workoutName?: string; workoutNameCn?: string; assignedWorkoutId?: string;
   workoutDate?: string; submittedAt?: number; reviewedAt?: number;
   status?: string; coachReply?: string; coachReplyCn?: string;
-  videoUrl?: string; clientNote?: string; clientNoteEn?: string; coachReplyAudioUrl?: string;
+  videoUrl?: string; clientNote?: string; clientNoteEn?: string; coachReplyAudioUrl?: string; coachReplyImages?: string[];
 };
 // "Reference" = the athlete kept the clip for their own history and did not
 // ask for feedback; it is never part of the coach's queue.

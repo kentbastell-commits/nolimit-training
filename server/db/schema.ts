@@ -929,6 +929,8 @@ export const formVideos = pgTable(
     coachReplyCn: text("coach_reply_cn"),
     // Coach voice note (m4a under /uploads/fa-*), migration 0038.
     coachReplyAudioUrl: text("coach_reply_audio_url"),
+    // Frames the coach drew on (jpg under /uploads/fm-*), in order. Migration 0041.
+    coachReplyImages: jsonb("coach_reply_images").$type<string[]>(),
     reviewedAt: ts("reviewed_at"),
   },
   (t) => [index("form_videos_client_idx").on(t.clientId)]

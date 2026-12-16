@@ -8,6 +8,8 @@ import { coachKeyOk } from "../api/_coachAuth.ts";
 const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
 // A coach voice note is seconds long; anything bigger is a mistake.
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+// One marked-up video frame is a few hundred KB.
+const MAX_MARKUP_BYTES = 15 * 1024 * 1024;
 
 // Browsers record what they like (Chrome: webm/opus, Safari: mp4/aac). The
 // mini program's audio player and iOS both want AAC in an mp4 container, so
@@ -37,24 +39,25 @@ export function transcodeVoiceNote(src: string, fetcherExec: typeof execFile = e
 // Callers sharing this: athlete form-review clips (kind=form, prefix "fv-",
 // may be pruned), permanent exercise-library demos (kind=exercise, "ex-"),
 // coach photos (kind=coach, "coach-") and coach voice replies (kind=audio,
-// "fa-"). The prefix keeps them apart on disk so cleanup never eats a
-// permanent asset. Exercise, coach and audio kinds require the coach key.
+// "fa-") and frames a coach drew on (kind=markup, "fm-"). The prefix keeps them apart on disk so cleanup never eats a
+// permanent asset. Every kind except form requires the coach key.
 export function createMediaUploadHandler(uploadsDir: string): RequestHandler {
   return (req, res) => {
     const kind = String(req.query.kind || "");
     const isAudioKind = kind === "audio";
-    if ((kind === "exercise" || kind === "coach" || isAudioKind) && !coachKeyOk(req as never)) {
+    const isMarkupKind = kind === "markup";
+    if ((kind === "exercise" || kind === "coach" || isAudioKind || isMarkupKind) && !coachKeyOk(req as never)) {
       req.resume();
       res.status(401).json({ error: "Coach access key required" });
       return;
     }
     const extMatch = String(req.query.name || "").match(
-      isAudioKind ? /\.(webm|m4a|mp4|ogg|mp3|wav|aac)$/i : /\.(mp4|mov|webm|m4v|jpg|jpeg|png|webp)$/i
+      isAudioKind ? /\.(webm|m4a|mp4|ogg|mp3|wav|aac)$/i : isMarkupKind ? /\.(jpg|jpeg|png|webp)$/i : /\.(mp4|mov|webm|m4v|jpg|jpeg|png|webp)$/i
     );
-    const isImageKind = kind === "coach";
+    const isImageKind = kind === "coach" || isMarkupKind;
     const ext = extMatch ? extMatch[0].toLowerCase() : isImageKind ? ".jpg" : isAudioKind ? ".webm" : ".mp4";
-    const prefix = kind === "exercise" ? "ex" : isImageKind ? "coach" : isAudioKind ? "fa" : "fv";
-    const maxBytes = isAudioKind ? MAX_AUDIO_BYTES : MAX_UPLOAD_BYTES;
+    const prefix = kind === "exercise" ? "ex" : isMarkupKind ? "fm" : isImageKind ? "coach" : isAudioKind ? "fa" : "fv";
+    const maxBytes = isAudioKind ? MAX_AUDIO_BYTES : isMarkupKind ? MAX_MARKUP_BYTES : MAX_UPLOAD_BYTES;
     const name = `${prefix}-${crypto.randomBytes(12).toString("hex")}${ext}`;
     const dest = path.join(uploadsDir, name);
     const ws = fs.createWriteStream(dest);

@@ -26,6 +26,8 @@ export type FormVideoDTO = {
   coachReplyCn: string;
   // Coach voice note URL (empty when the reply is text only).
   coachReplyAudioUrl: string;
+  // Video frames the coach drew on, in order (empty when there are none).
+  coachReplyImages: string[];
 };
 
 export type CreateFormVideoInput = {
@@ -54,6 +56,8 @@ export type ReviewFormVideoInput = {
   status?: string;
   // null clears a previous voice note; undefined leaves it untouched.
   coachReplyAudioUrl?: string | null;
+  // The whole list, in order: [] clears it; undefined leaves it untouched.
+  coachReplyImages?: string[];
 };
 
 export async function listFormVideos(): Promise<FormVideoDTO[]> {

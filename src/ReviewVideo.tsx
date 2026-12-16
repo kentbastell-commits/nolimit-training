@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PenLine } from "lucide-react";
 import "./ReviewVideo.css";
 import { uploadThumbUrl } from "./appCore";
 import { reportClientEvent } from "./telemetry";
@@ -37,10 +38,14 @@ function claimLivePlayer(release: () => void) {
   livePlayers.add(release);
 }
 
-export default function ReviewVideo({ url, title }: { url: string; title: string }) {
-  const { i18n } = useTranslation();
+/** Coach only: hands over the live player so a frame of it can be drawn on. */
+export type OnMarkup = (source: { video: HTMLVideoElement; url: string }) => void;
+
+export default function ReviewVideo({ url, title, onMarkup }: { url: string; title: string; onMarkup?: OnMarkup }) {
+  const { t, i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const [active, setActive] = useState(false);
+  const [markupFirst, setMarkupFirst] = useState(false);
   const release = useRef(() => setActive(false));
   useEffect(() => {
     const fn = release.current;
@@ -49,18 +54,22 @@ export default function ReviewVideo({ url, title }: { url: string; title: string
   // A new submission must start with fresh connection/error state.
   useEffect(() => { setActive(false); }, [url]);
   const poster = uploadThumbUrl(url);
+  const start = (toMarkup: boolean) => { setMarkupFirst(toMarkup); claimLivePlayer(release.current); setActive(true); };
   if (!active) {
-    return <button type="button" className="reviewVideoPoster" aria-label={`${zh ? "播放" : "Play"} ${title}`}
+    const play = <button type="button" className="reviewVideoPoster" aria-label={`${zh ? "播放" : "Play"} ${title}`}
       style={poster ? { backgroundImage: `url(${poster})` } : undefined}
-      onClick={() => { claimLivePlayer(release.current); setActive(true); }}>
+      onClick={() => start(false)}>
       <span className="reviewVideoPlayGlyph" aria-hidden="true">▶</span>
     </button>;
+    return onMarkup ? <div className="reviewVideoPlayer">{play}<div className="reviewVideoActions">
+      <button type="button" className="reviewVideoMarkup" onClick={() => start(true)}><PenLine aria-hidden="true" />{t("fmkOpen")}</button>
+    </div></div> : play;
   }
-  return <ReviewVideoPlayer key={url} url={url} title={title} poster={poster} />;
+  return <ReviewVideoPlayer key={url} url={url} title={title} poster={poster} onMarkup={onMarkup} markupFirst={markupFirst} />;
 }
 
-function ReviewVideoPlayer({ url, title, poster }: { url: string; title: string; poster: string }) {
-  const { i18n } = useTranslation();
+function ReviewVideoPlayer({ url, title, poster, onMarkup, markupFirst }: { url: string; title: string; poster: string; onMarkup?: OnMarkup; markupFirst: boolean }) {
+  const { t, i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const sources = reviewVideoSources(url);
   const [index, setIndex] = useState(0);
@@ -72,6 +81,16 @@ function ReviewVideoPlayer({ url, title, poster }: { url: string; title: string;
   // The player only exists because the coach tapped the poster, so playback
   // is wanted from the first frame.
   const resume = useRef(true);
+  // "Draw on a frame" from the poster: open the drawing screen as soon as the
+  // first picture exists. It still has to start playing, or iPhones load nothing.
+  const openMarkup = useRef(markupFirst);
+  const markup = () => {
+    const current = video.current;
+    if (!current || !onMarkup) return;
+    openMarkup.current = false; resume.current = false;
+    current.pause();
+    onMarkup({ video: current, url: sources[0] });
+  };
   const clearTimer = () => { if (timer.current !== null) clearTimeout(timer.current); timer.current = null; };
   // Every give-up is reported with the media element's own diagnosis, so a
   // "couldn't load" on one coach's phone can be read from logs/client-events
@@ -122,6 +141,7 @@ function ReviewVideoPlayer({ url, title, poster }: { url: string; title: string;
         const current = event.currentTarget;
         if (position.current > 0 && Number.isFinite(current.duration)) current.currentTime = Math.min(position.current, Math.max(0, current.duration - 0.1));
       }}
+      onLoadedData={() => { if (openMarkup.current) markup(); }}
       onPlay={() => { resume.current = true; waitForConnection(); }}
       onPause={event => { if (!event.currentTarget.error) resume.current = false; clearTimer(); }}
       // WebKit fires "stalled" when it simply chose not to download more; only
@@ -133,6 +153,7 @@ function ReviewVideoPlayer({ url, title, poster }: { url: string; title: string;
       onEnded={() => { resume.current = false; clearTimer(); }} />
     {failed && <p className="reviewVideoError" role="alert">{zh ? "视频暂时无法加载。请重试，或直接打开视频。" : "The video couldn’t load. Retry or open it directly."}</p>}
     <div className="reviewVideoActions">
+      {onMarkup && <button type="button" className="reviewVideoMarkup" onClick={markup}><PenLine aria-hidden="true" />{t("fmkOpen")}</button>}
       <button type="button" onClick={retry}>{zh ? "重新加载视频" : "Reload video"}</button>
       <a href={sources[0]} target="_blank" rel="noopener noreferrer">{zh ? "打开视频" : "Open video"}</a>
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ReviewVideo from "./ReviewVideo";
+import { MarkupPictures } from "./MarkupReply";
 import { exerciseVideoDate, exerciseVideoHistory } from "./exerciseVideoHistory";
 import type { WorkoutVideo } from "./videoSessionGrouping";
 import "./ClientExerciseVideos.css";
@@ -62,7 +63,7 @@ export default function ClientExerciseVideos({ clientId, onOpenFeedback }: { cli
             <ReviewVideo key={video.recordId} url={video.videoUrl!} title={`${group.name || t("cvhExerciseVideo")} · ${exerciseVideoDate(video) || t("cvhUnknown")}`} />
             {comparing && <div className="cevhClipDetails"><h4>{zh ? video.workoutNameCn || video.workoutName : video.workoutName}</h4><small>{t(video.status === "Reviewed" ? "cvhReviewed" : "cvhPending")}</small></div>}
             {video.clientNote && <div className="cevhNote"><strong>{t("cvhAthleteNote")}</strong><p>{zh ? video.clientNote : video.clientNoteEn || video.clientNote}</p></div>}
-            {(video.coachReply || video.coachReplyCn) && <blockquote><strong>{t("cvhFeedback")}</strong><p>{zh ? video.coachReplyCn || video.coachReply : video.coachReply || video.coachReplyCn}</p></blockquote>}
+            {(video.coachReply || video.coachReplyCn || Boolean(video.coachReplyImages?.length)) && <blockquote><strong>{t("cvhFeedback")}</strong>{(video.coachReply || video.coachReplyCn) && <p>{zh ? video.coachReplyCn || video.coachReply : video.coachReply || video.coachReplyCn}</p>}<MarkupPictures urls={video.coachReplyImages} /></blockquote>}
             {onOpenFeedback && <button type="button" onClick={() => onOpenFeedback(video.recordId)}>{t("cvhOpenFeedback")}</button>}
           </li>)}
         </ol>

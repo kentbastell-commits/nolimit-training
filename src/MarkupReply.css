@@ -1,0 +1,34 @@
+.markupPictures { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.app .markupPictures > button { width: 132px; height: 132px; min-height: 0; padding: 0 !important; border: 1px solid #d8d2c4; border-radius: 12px; overflow: hidden; background: #111; cursor: zoom-in; }
+.markupPictures > button:focus-visible { outline: 3px solid #b88a3d; outline-offset: 2px; }
+.markupPictures img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.markupViewer { position: fixed; inset: 0; z-index: 4600; background: #0a0a0b; }
+.markupViewerStage { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; overscroll-behavior: contain; }
+.markupViewerStage img { max-width: 100vw; max-height: 100dvh; object-fit: contain; cursor: zoom-in; }
+.markupViewerStage--big { place-items: start; }
+.markupViewerStage--big img { max-width: none; max-height: none; width: max(220vw, 1000px); cursor: zoom-out; }
+.app .markupViewer > button { position: absolute; width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(40, 40, 44, .88) !important; color: #fff !important; cursor: pointer; }
+.app .markupViewer > button:disabled { opacity: .3; }
+.markupViewer svg { width: 22px; height: 22px; }
+.app .markupViewer > .markupViewerClose { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); }
+.app .markupViewer > .markupViewerStep { top: calc(50% - 24px); }
+.app .markupViewer > .markupViewerStep--back { left: 10px; }
+.app .markupViewer > .markupViewerStep--next { right: 10px; }
+
+.markupDraft { margin: 10px 0; padding: 12px 10px 10px; border: 1px dashed #b88a3d; border-radius: 12px; background: #fffdf7; }
+.markupDraft--sent { border-style: solid; border-color: #e9e5dc; background: #faf8f2; }
+.markupDraftRow { display: flex; flex-wrap: wrap; gap: 12px; }
+.markupDraftItem { position: relative; width: 104px; margin: 0; }
+.markupDraftItem .markupPictures { margin: 0; }
+.app .markupDraftItem .markupPictures > button, .app .markupDraftItem .markupDraftOpen { display: block; width: 104px; height: 104px; min-height: 0; padding: 0 !important; border: 0 !important; border-radius: 10px; overflow: hidden; background: #111 !important; cursor: pointer; }
+.markupDraftOpen:focus-visible { outline: 3px solid #b88a3d; outline-offset: 2px; }
+.markupDraftOpen img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.markupDraftItem--uploading img { opacity: .6; }
+.app .markupDraftItem .markupDraftRemove { position: absolute; top: -14px; right: -14px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: transparent !important; cursor: pointer; }
+.markupDraftRemove svg { width: 24px; height: 24px; box-sizing: border-box; padding: 4px; border-radius: 50%; background: #29271f; color: #fff; }
+.markupDraftItem figcaption { margin-top: 4px; font-size: 12px; color: #746e62; }
+.markupDraftItem figcaption button { min-height: 32px; padding: 0; border: 0; background: none; color: #9a332a; font: inherit; text-decoration: underline; cursor: pointer; }
+.workoutVideoCard .markupDraft > p { margin: 8px 0 0; font-size: 13px; color: #746e62; }
+.workoutVideoGroup .markupWait { display: block; margin: 4px 0 8px; font-size: 13px; color: #9a332a; }
+.workoutVideoCard .rvGoldBtn:disabled { opacity: .55; cursor: not-allowed; }
