@@ -1039,6 +1039,14 @@ data between them, never "borrow" a table ID across products.
     template before touching the save path — and remember an open tab keeps
     running the chunks it loaded (#33): ask for a hard reload before
     debugging a flow that already passes on the current build.
+    Client-side twin (2026-12-18, caught before shipping): "Change exercise"
+    on the results sheet repoints the assignment to a forked program; the
+    page updated `workouts` state but not the calendar's per-athlete cache
+    (memory + localStorage, served as fresh on reload), so a reload reopened
+    the session on the OLD plan and saved the old exercise's name. Any
+    action that changes an assignment's program/week/day ends with
+    `loadClientWorkouts(client, true)`, and its browser check includes a
+    reload before the save.
 
 71. **The gate that broke the phone in everyone's pocket** — switching the
     coach lock on (COACH_ACCESS_KEY set) also made `workoutDetails` demand

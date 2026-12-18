@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { isVerifiedCoach } from "./_coachAuth.ts";
 import { invalidateCache } from "./_cache.ts";
+import { swapAssignedExercise } from "../server/db/pg/sessionExerciseSwap.ts";
 import { discardSessionRevision, getAssignedSession, listSessionVersions, saveAssignedSession, SessionEditError } from "../server/db/pg/assignedSession.ts";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -14,6 +15,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ? { versions: await listSessionVersions(id) } : await getAssignedSession(id, req.query.latest === "1"));
     const { version, session } = req.body || {};
     if (req.body?.action === "discard" && typeof version === "string" && version) return res.status(200).json(await discardSessionRevision(id, version));
+    // One slot changed to another library exercise, prescription kept.
+    if (req.body?.action === "swapExercise") {
+      const { templateId, exerciseId } = req.body;
+      if (typeof templateId !== "string" || !templateId.trim() || typeof exerciseId !== "string" || !exerciseId.trim()) {
+        return res.status(400).json({ error: "Invalid exercise change" });
+      }
+      const swapped = await swapAssignedExercise(id, templateId.trim(), exerciseId.trim());
+      if (!swapped.unchanged) for (const key of ["workouts", "programs", "workoutTemplatesRaw", "programSessionTypes"]) invalidateCache(key);
+      return res.status(200).json(swapped);
+    }
     if (typeof version !== "string" || !version || typeof session?.sessionName !== "string" || !session.sessionName.trim()
       || !Array.isArray(session?.exercises) || !session.exercises.length || session.exercises.length > 100
       || session.testTemplateId || session.exercises.some((ex: any) => !ex || typeof ex.exerciseId !== "string"

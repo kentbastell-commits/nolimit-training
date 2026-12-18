@@ -31,6 +31,7 @@ import CoachConnectionStatus from "./CoachConnectionStatus";
 import useCoachHistory from "./useCoachHistory";
 import { exercisePrescription, isPastCalendarDate } from "./appCore";
 import { draftMatchesPlan, rebaseWorkoutDraft } from "./workoutDraftRebase";
+import { carryEntriesAcrossSwap } from "./resultsSheet";
 import { libraryExerciseDefaults, repeatedHoldDurationSeconds } from "./libraryExerciseDefaults";
 import "./MobileCoach.css";
 import { isAthletePreview } from "./athletePreviewPolicy";
@@ -96,6 +97,7 @@ import VideoWatermark from "./VideoWatermark";
 
 // Charts are lazy-loaded so recharts stays out of the main bundle.
 const RevenueChart = lazy(() => import("./RevenueChart"));
+const CoachResultsSheet = lazy(() => import("./CoachResultsSheet"));
 const ProgressChart = lazy(() => import("./ProgressChart"));
 const WellnessChart = lazy(() => import("./WellnessChart"));
 
@@ -810,6 +812,12 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
   const [coachLiveMode, setCoachLiveMode] = useState(false);
   const coachLiveRef = useRef(false);
   coachLiveRef.current = coachLiveMode;
+  // Coach live has two faces over the same set rows: the workout player (run
+  // a session beside the athlete) and the one-page results sheet (type a
+  // session in afterwards). A past session opens on the sheet.
+  const [coachSheetView, setCoachSheetView] = useState(false);
+  const sessionMetaWorkoutRef = useRef("");
+  const exerciseChangeBusyRef = useRef(false);
   // The athlete's logging UI: shown to the athlete, or to a coach running it live.
   const playerLogUi = isClientPortal || coachLiveMode;
   const [formVideoPct, setFormVideoPct] = useState(0);
@@ -7426,6 +7434,15 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     setWorkoutDraftStatus("idle");
     setWorkoutDraftUnsafe(false);
     setWorkoutSubmissionNote("");
+    // Session length, effort and heart rate typed for one session must never
+    // ride into the next one opened (they used to survive a close).
+    if (sessionMetaWorkoutRef.current !== workout.id) {
+      sessionMetaWorkoutRef.current = workout.id;
+      setWorkoutRpe(null);
+      setFinishDurationMin(0);
+      setWorkoutAvgHr("");
+      setWorkoutMaxHr("");
+    }
 
     try {
       // Legacy workouts that predate the program system have no programId —
@@ -7609,6 +7626,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     setWorkoutFocusIndex(0);
     setWorkoutFocusSetRound(1);
     setWorkoutLoggingStarted(false);
+    setCoachSheetView(isPastCalendarDate(String(selectedWorkout.scheduledDate || "")));
     setCoachLiveMode(true);
   };
   // A session planned for an earlier day with nothing recorded: the coach is
@@ -7637,8 +7655,116 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     const opening = openWorkout(workout, workoutClient);
     setWorkoutFocusIndex(0);
     setWorkoutFocusSetRound(1);
+    setCoachSheetView(isPastCalendarDate(String(workout.scheduledDate || "")));
     setCoachLiveMode(true);
     void opening;
+  };
+
+  // Results sheet: bulk actions (fill, copy down, tick all) replace the set
+  // rows and ticks in one step and keep the device draft in step.
+  const commitWorkoutEntries = (nextLogs: SetLog[], nextChecked: string[] = checkedWorkoutPageItems) => {
+    if (coachReviewMode || selectedWorkout?.isDraft) return;
+    setSetLogs(nextLogs);
+    setCheckedWorkoutPageItems(nextChecked);
+    persistWorkoutDraft(nextLogs, savedExerciseDraftIds, nextChecked);
+  };
+  const toggleWorkoutSetCheck = (log: SetLog) => {
+    const key = workoutSetCheckKey(log);
+    commitWorkoutEntries(
+      setLogs,
+      checkedWorkoutPageItems.includes(key)
+        ? checkedWorkoutPageItems.filter((item) => item !== key)
+        : [...checkedWorkoutPageItems, key]
+    );
+  };
+  // "We did a different exercise": the server forks this athlete's session
+  // with that one slot changed (prescription kept) and repoints the
+  // assignment, so the calendar and the saved results both name what was
+  // really done. Every row gets a new id; what was typed is carried over.
+  const changeSessionExercise = async (target: ExerciseDetail, library: LibraryExercise): Promise<boolean> => {
+    const workout = selectedWorkout;
+    const client = selectedClient;
+    if (!workout || !client || isClientPortal || exerciseChangeBusyRef.current) return false;
+    if (library.exerciseId === target.exerciseId) return true;
+    if (
+      isCardioExercise(target.category, target.exerciseName) !==
+      isCardioExercise(library.category, library.exerciseName)
+    ) {
+      notify(t("rsSwapKind"), "error");
+      return false;
+    }
+    exerciseChangeBusyRef.current = true;
+    try {
+      const response = await fetchWithTimeout("/api/assignedSession", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "swapExercise",
+          assignedWorkoutId: workout.assignedWorkoutId || workout.id,
+          templateId: target.id,
+          exerciseId: library.exerciseId,
+        }),
+      }, 45000);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        const code = String(data.error || "");
+        notify(
+          t(
+            code === "reviewRevisionFirst" ? "rsSwapRevision"
+              : code === "sessionAlreadyStarted" ? "rsSwapStarted"
+              : code === "sessionChanged" ? "rsSwapStale"
+              : "rsSwapFailed"
+          ),
+          "error"
+        );
+        return false;
+      }
+      const moved = { ...workout, programId: String(data.programId), week: String(data.week), day: String(data.day) };
+      setWorkouts((current) => current.map((item) => (item.id === workout.id ? { ...item, programId: moved.programId, week: moved.week, day: moved.day } : item)));
+      // The calendar keeps its own copy (memory and on the device) that a
+      // reload would serve as fresh: replace it from the server now, or the
+      // session reopens on the old plan and saves the old exercise's name.
+      void loadClientWorkouts(client, true);
+      let exercises: ExerciseDetail[] = [];
+      try {
+        const details = await fetchWithTimeout(
+          `/api/workoutDetails?programId=${encodeURIComponent(moved.programId)}&week=${moved.week}&day=${moved.day}&clientCode=${encodeURIComponent(client.clientCode || client.id || "")}`,
+          {},
+          45000
+        );
+        exercises = details.ok ? (await details.json()).exercises || [] : [];
+      } catch {
+        exercises = [];
+      }
+      const carried = carryEntriesAcrossSwap(setLogs, checkedWorkoutPageItems, data.templateIds || {}, target.id, library);
+      if (!exercises.length) {
+        // The change is saved but the fresh plan did not load: keep what was
+        // typed in the device draft and reopen the session from the server.
+        setSelectedWorkout(moved);
+        try {
+          window.localStorage.setItem(getWorkoutDraftKey(moved, client), JSON.stringify({
+            logs: carried.logs, savedExerciseIds: savedExerciseDraftIds, checkedKeys: carried.checkedKeys, updatedAt: new Date().toISOString(),
+          }));
+        } catch { /* storage full: the reopen below still shows the new plan */ }
+        openWorkoutCoachLive(moved, client);
+        return true;
+      }
+      const next = rebaseWorkoutDraft(carried.logs, buildSetLogs(exercises), carried.checkedKeys);
+      originalExercisesRef.current = exercises;
+      setSelectedWorkout((current) => (current && current.id === workout.id ? moved : current));
+      setWorkoutDetails(exercises);
+      setSetLogs(next.logs);
+      setCheckedWorkoutPageItems(next.checkedKeys);
+      persistWorkoutDraft(next.logs, savedExerciseDraftIds, next.checkedKeys);
+      notify(t("rsSwapDone", { name: localizedExerciseName(library) }), "success");
+      return true;
+    } catch (error) {
+      console.error(error);
+      notify(t("rsSwapFailed"), "error");
+      return false;
+    } finally {
+      exerciseChangeBusyRef.current = false;
+    }
   };
 
   const parseRestSeconds = (rest: string): number => {
@@ -22962,7 +23088,59 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
           </div>
         )}
 
-        {selectedWorkout && (
+        {selectedWorkout && coachLiveMode && coachSheetView && !isClientPortal && (
+          <ErrorBoundary label="results-sheet">
+            <Suspense fallback={null}>
+              <CoachResultsSheet
+                athleteName={selectedClient?.name || ""}
+                dateLabel={coachLiveDateLabel}
+                sessionName={localizedWorkoutName(selectedWorkout)}
+                retro={coachLiveRetro}
+                loading={detailsLoading}
+                exercises={workoutDetails}
+                logs={setLogs}
+                checkedKeys={checkedWorkoutPageItems}
+                weightUnit={weightUnit}
+                draftStatus={workoutDraftStatus}
+                exerciseName={localizedExerciseName}
+                restLabel={localizeRestValue}
+                resolveLoad={resolvePrescribedLoad}
+                lastWeight={lastLoggedWeight}
+                isSetComplete={isSetComplete}
+                updateSet={updateSetLog}
+                updateSetMany={updateSetLogMany}
+                commitEntries={commitWorkoutEntries}
+                toggleTick={toggleWorkoutSetCheck}
+                addSet={addWorkoutSet}
+                removeSet={removeWorkoutSet}
+                skip={skipExerciseSets}
+                unskip={unskipExerciseSets}
+                sendNote={sendCoachNote}
+                noteBusy={formNoteBusy}
+                duration={finishDurationMin}
+                setDuration={setFinishDurationMin}
+                rpe={workoutRpe}
+                setRpe={setWorkoutRpe}
+                avgHr={workoutAvgHr}
+                setAvgHr={setWorkoutAvgHr}
+                maxHr={workoutMaxHr}
+                setMaxHr={setWorkoutMaxHr}
+                note={workoutSubmissionNote}
+                setNote={setWorkoutSubmissionNote}
+                save={saveWorkout}
+                saving={savingWorkout}
+                close={closeWorkoutPlayer}
+                editPlan={!selectedWorkout.workoutLogs ? editCoachLivePlan : undefined}
+                openPlayer={() => setCoachSheetView(false)}
+                library={libraryExercises}
+                loadLibrary={loadExerciseLibrary}
+                changeExercise={changeSessionExercise}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        )}
+
+        {selectedWorkout && !(coachLiveMode && coachSheetView && !isClientPortal) && (
           <ErrorBoundary label="player">
           <WorkoutPlayerModal
             getLabelColorClass={getLabelColorClass}
@@ -22999,6 +23177,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
             removeWorkoutSet={removeWorkoutSet}
             editCoachLivePlan={coachLiveMode && !selectedWorkout?.workoutLogs ? editCoachLivePlan : undefined}
             startCoachLive={startCoachLive}
+            openResultsSheet={coachLiveMode ? () => setCoachSheetView(true) : undefined}
             formVideoPct={formVideoPct}
             isExerciseFullyLogged={isExerciseFullyLogged}
             isPremiumClient={coachLiveMode ? () => true : isPremiumClient}

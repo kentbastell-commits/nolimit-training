@@ -57,6 +57,7 @@ export default function WorkoutPlayerModal({
   removeWorkoutSet,
   editCoachLivePlan,
   startCoachLive,
+  openResultsSheet,
   formVideoPct,
   isExerciseFullyLogged,
   isPremiumClient,
@@ -346,6 +347,12 @@ export default function WorkoutPlayerModal({
                   (!isClientPortal || !workoutLoggingStarted) && (
                   <section className="workoutGlancePanel">
                     <h3>{t("atAGlance")}</h3>
+                    {coachLive && openResultsSheet && (
+                      <div className="coachLivePlanEdit">
+                        <button type="button" className="outlineButton" onClick={openResultsSheet}>{t("rsOpenSheet")}</button>
+                        <small>{t("rsOpenSheetHint")}</small>
+                      </div>
+                    )}
                     {coachLive && editCoachLivePlan && (
                       <div className="coachLivePlanEdit">
                         <button type="button" className="outlineButton" onClick={editCoachLivePlan}>{t("coachLiveEditPlan")}</button>

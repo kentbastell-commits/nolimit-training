@@ -1,0 +1,198 @@
+/* The coach's one-page results sheet. A forced-light surface with its own
+   colours (it opens over the coach console in either theme), and `.app .crs`
+   selectors so the console's themed button and input rules do not repaint it. */
+.crs {
+  --crs-ink: #15140f;
+  --crs-soft: #6b675c;
+  --crs-line: #dedacd;
+  --crs-page: #f3f1ea;
+  --crs-card: #ffffff;
+  --crs-gold: #d4af37;
+  --crs-ok: #1d7a4c;
+  position: fixed;
+  inset: 0;
+  z-index: 2100;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+  background: var(--crs-page);
+  color: var(--crs-ink);
+  font-size: 15px;
+  line-height: 1.35;
+  animation: none;
+}
+.app .crs h2, .app .crs h3, .app .crs p, .app .crs span, .app .crs small, .app .crs strong, .app .crs em, .app .crs i, .app .crs label {
+  color: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.app .crs button { font: inherit; cursor: pointer; text-transform: none; letter-spacing: 0; box-shadow: none; }
+.app .crs button:disabled { cursor: default; opacity: .5; }
+.app .crs :focus-visible { outline: 2px solid var(--crs-ink); outline-offset: 2px; }
+
+/* Top bar */
+.crsTop {
+  display: flex;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  padding: 12px max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+  padding-top: max(12px, env(safe-area-inset-top));
+  background: var(--crs-ink);
+  color: #f6f3ea;
+}
+.crsTopTitle { flex: 1 1 260px; min-width: 0; }
+.app .crs .crsBadge { display: block; color: var(--crs-gold); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.app .crs .crsTop h2 { margin: 2px 0 0; color: #f6f3ea !important; font-size: 20px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.app .crs .crsTop h2 small { margin-left: 10px; color: #b9b4a5 !important; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.crsTopSide { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.app .crs .crsProgress { color: #f6f3ea; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app .crs .crsDraft { padding: 4px 10px; border-radius: 999px; background: rgba(120, 220, 160, .14); color: #a5ecc4; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.app .crs .crsDraft.crsDraftBad { background: rgba(255, 120, 100, .16); color: #ffb4a6; }
+.app .crs .crsTopBtn { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #4a473d; background: transparent !important; color: #f6f3ea !important; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.app .crs .crsTopBtn:hover { background: #2a2820 !important; }
+.app .crs .crsClose { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid #4a473d; background: transparent !important; color: #f6f3ea !important; }
+.app .crs .crsClose:hover { background: #2a2820 !important; }
+.app .crs .crsTop :focus-visible { outline-color: var(--crs-gold); }
+
+/* Scrolling page */
+.crsBody { overflow-y: auto; overscroll-behavior: contain; padding: 16px max(20px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+.app .crs .crsHint { max-width: 1500px; margin: 0 auto 12px; color: var(--crs-soft); font-size: 13px; }
+.app .crs .crsEmpty { margin: 48px auto; color: var(--crs-soft); text-align: center; }
+.crsGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 12px; align-items: start; max-width: 1500px; margin: 0 auto; }
+
+/* One exercise */
+.crsCard { min-width: 0; padding: 14px; border: 1px solid var(--crs-line); border-radius: 16px; background: var(--crs-card); }
+.crsCard.crsCardDone { border-color: #b9d8c6; }
+.crsCard.crsCardSkipped { background: #f8f6f0; }
+.crsCardHead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; }
+.app .crs .crsLabel { display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 999px; background: var(--crs-ink); color: #fff; font-size: 13px; font-weight: 800; }
+.crsCardDone .crsLabel { background: var(--crs-ok); }
+.crsCardTitle { min-width: 0; }
+.app .crs .crsCardTitle h3 { margin: 0; color: var(--crs-ink) !important; font-size: 17px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.app .crs .crsCardTitle p { margin: 2px 0 0; color: var(--crs-soft); font-size: 13px; overflow-wrap: anywhere; }
+.crsCardSkipped .crsCardTitle h3 { text-decoration: line-through; text-decoration-color: #a8a497; }
+.crsCardActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.app .crs .crsLink { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0; border: 0; background: none !important; color: #4d4a40 !important; font-size: 13px; font-weight: 700; text-decoration: underline; text-decoration-color: #bdb8a8; text-underline-offset: 3px; }
+.app .crs .crsLink:hover { color: var(--crs-ink) !important; text-decoration-color: var(--crs-ink); }
+.app .crs .crsSkippedNote { margin: 10px 0 0; color: var(--crs-soft); font-size: 13px; }
+
+/* The set table: set number, one column per value, the done tick. */
+.crsTable { display: grid; gap: 6px; margin-top: 10px; }
+.crsRow { display: grid; grid-template-columns: 46px repeat(var(--cols, 2), minmax(0, 1fr)) 40px; gap: 6px; align-items: center; }
+.app .crs .crsHeadRow span { color: var(--crs-soft); font-size: 11px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app .crs .crsHeadRow span:first-child { text-align: left; }
+.app .crs .crsSetNo { display: flex; align-items: baseline; gap: 4px; color: var(--crs-ink); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app .crs .crsSetNo em { color: var(--crs-soft); font-size: 11px; font-style: normal; font-weight: 700; }
+.app .crs .crsRow input, .app .crs .crsSession input, .app .crs .crsNote input, .app .crs .crsSession textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 40px;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid #c9c4b4;
+  border-radius: 10px;
+  background: #fff !important;
+  color: var(--crs-ink) !important;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  box-shadow: none;
+}
+.app .crs .crsRow input::placeholder, .app .crs .crsSession input::placeholder, .app .crs .crsNote input::placeholder, .app .crs .crsSession textarea::placeholder { color: #b3afa2; font-weight: 400; opacity: 1; }
+.app .crs .crsRow input:focus, .app .crs .crsSession input:focus, .app .crs .crsNote input:focus, .app .crs .crsSession textarea:focus { outline: 2px solid var(--crs-ink); outline-offset: 0; border-color: var(--crs-ink); }
+.app .crs .crsRow input:disabled { background: #f1eee6 !important; }
+.app .crs .crsStatic { display: grid; place-items: center; height: 40px; border-radius: 10px; background: #f1eee6; color: var(--crs-soft); font-size: 14px; font-weight: 700; }
+/* Cardio: distance, time and pace on the first line, heart rate under them. */
+.crsCardio .crsRow { grid-template-columns: 46px repeat(3, minmax(0, 1fr)) 40px; }
+.crsCardio .crsRow > .crsHrAvg { grid-column: 2; grid-row: 2; }
+.crsCardio .crsRow > .crsHrMax { grid-column: 3; grid-row: 2; }
+.crsCardio .crsRow > .crsTick { grid-column: 5; grid-row: 1; }
+.app .crs .crsCardio .crsRow input.crsHrAvg::placeholder, .app .crs .crsCardio .crsRow input.crsHrMax::placeholder { font-size: 13px; }
+.app .crs .crsTime input { padding: 0 2px; }
+.crsTime { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 2px; }
+.app .crs .crsTime i { color: var(--crs-soft); font-style: normal; font-weight: 800; }
+.app .crs .crsTick { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 999px; border: 1.5px solid #c9c4b4; background: #fff !important; color: #c9c4b4 !important; }
+.app .crs .crsTick:hover { border-color: var(--crs-ok); color: var(--crs-ok) !important; }
+.app .crs .crsTick.crsTickOn { border-color: var(--crs-ok); background: var(--crs-ok) !important; color: #fff !important; }
+
+.crsTools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.app .crs .crsTools button { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px; border: 1px solid var(--crs-line); border-radius: 999px; background: #faf9f5 !important; color: #3f3c33 !important; font-size: 13px; font-weight: 700; }
+.app .crs .crsTools button:hover { border-color: #a8a497; background: #f1eee6 !important; }
+.crsNote { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
+.app .crs .crsNote input { text-align: left; padding: 0 12px; font-weight: 500; }
+.app .crs .crsNote button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--crs-ink) !important; color: #fff !important; font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+/* Whole-session block and the one save */
+.crsSession { display: grid; gap: 14px; max-width: 900px; margin: 16px auto 0; padding: 18px; border: 1px solid var(--crs-line); border-radius: 16px; background: var(--crs-card); }
+.app .crs .crsSession h3 { margin: 0; color: var(--crs-ink) !important; font-size: 17px; font-weight: 800; }
+.crsSessionGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.crsField { display: grid; gap: 6px; min-width: 0; }
+.app .crs .crsField > span:first-child { color: #3f3c33; font-size: 13px; font-weight: 700; }
+.app .crs .crsField small { color: var(--crs-soft); font-size: 12px; }
+.crsUnit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.app .crs .crsUnit i { color: var(--crs-soft); font-size: 13px; font-style: normal; }
+.app .crs .crsSession textarea { height: auto; min-height: 84px; padding: 10px 12px; font-weight: 500; text-align: left; resize: vertical; line-height: 1.4; }
+.crsRpe { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+.app .crs .crsRpe button { height: 42px; padding: 0; border: 1px solid #c9c4b4; border-radius: 10px; background: #fff !important; color: var(--crs-ink) !important; font-size: 15px; font-weight: 800; }
+.app .crs .crsRpe button:hover { border-color: var(--crs-ink); }
+.app .crs .crsRpe button.crsRpeOn { border-color: var(--crs-ink); background: var(--crs-ink) !important; color: var(--crs-gold) !important; }
+.crsUnlogged { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border-radius: 12px; background: #fbf3da; }
+.app .crs .crsUnlogged span { color: #4f400c; font-size: 14px; font-weight: 700; }
+.app .crs .crsUnlogged small { flex-basis: 100%; color: #6d5b1d; font-size: 12px; }
+.app .crs .crsUnlogged button { min-height: 36px; padding: 0 12px; border: 1px solid #b89a35; border-radius: 999px; background: #fff !important; color: #4f400c !important; font-size: 13px; font-weight: 800; }
+.app .crs .crsSave { min-height: 52px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--crs-ink) !important; color: var(--crs-gold) !important; font-size: 16px; font-weight: 800; }
+.app .crs .crsSave:hover:not(:disabled) { background: #000 !important; }
+
+/* Change exercise */
+.crsSwapBack { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px; background: rgba(10, 10, 8, .55); }
+.crsSwap { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 10px; width: min(560px, 100%); max-height: min(720px, calc(100dvh - 32px)); box-sizing: border-box; padding: 16px; border-radius: 18px; background: var(--crs-card); box-shadow: 0 24px 70px rgba(0, 0, 0, .35); }
+.crsSwap header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.app .crs .crsSwap h3 { margin: 6px 0 0; color: var(--crs-ink) !important; font-size: 18px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.app .crs .crsSwap .crsClose { flex: none; border-color: var(--crs-line); color: var(--crs-ink) !important; }
+.app .crs .crsSwap .crsClose:hover { background: #f1eee6 !important; }
+.app .crs .crsSwap > p { margin: 0; color: var(--crs-soft); font-size: 13px; }
+.crsSearch { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 0 12px; border: 1px solid #c9c4b4; border-radius: 12px; background: #fff; color: var(--crs-soft); }
+.app .crs .crsSearch input { width: 100%; min-width: 0; height: 46px; margin: 0; padding: 0; border: 0; background: transparent !important; color: var(--crs-ink) !important; font: inherit; font-size: 16px; box-shadow: none; outline: none; }
+.crsSearch:focus-within { border-color: var(--crs-ink); box-shadow: 0 0 0 1px var(--crs-ink); }
+.crsSwapList { display: grid; align-content: start; gap: 4px; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; }
+.app .crs .crsSwapList button { display: grid; gap: 1px; min-height: 52px; padding: 8px 12px; border: 1px solid transparent; border-radius: 12px; background: #faf9f5 !important; color: var(--crs-ink) !important; text-align: left; }
+.app .crs .crsSwapList button:hover:not(:disabled) { border-color: var(--crs-ink); background: #fff !important; }
+.app .crs .crsSwapList button strong { color: var(--crs-ink); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.app .crs .crsSwapList button span { color: var(--crs-soft); font-size: 12px; }
+.app .crs .crsSwapList button.crsSwapCurrent { opacity: 1; background: #eef6f1 !important; }
+.app .crs .crsSwapList button.crsSwapCurrent span { color: var(--crs-ok); font-weight: 700; }
+
+/* Phones: bigger touch targets, the long buttons wrap under the title. */
+@media (max-width: 640px) {
+  /* The bar scrolls away with the page, so the sets get the whole screen. */
+  .crs { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .crsBody { overflow: visible; }
+  .crsTop { position: relative; padding-left: 14px; padding-right: 14px; gap: 8px; }
+  .app .crs .crsTopBtn { min-height: 44px; padding: 0 12px; }
+  .app .crs .crsTop h2 { font-size: 18px; }
+  .app .crs .crsTop h2 small { display: block; margin: 2px 0 0; }
+  .crsTopSide { flex: 1 1 100%; }
+  .app .crs .crsTop .crsClose { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 12px; }
+  .app .crs .crsUnlogged button { min-height: 44px; }
+  .crsTopTitle { padding-right: 52px; }
+  .crsBody { padding-left: 12px; padding-right: 12px; }
+  .crsCard { padding: 12px; }
+  .crsRow { grid-template-columns: 40px repeat(var(--cols, 2), minmax(0, 1fr)) 44px; }
+  .crsCardio .crsRow { grid-template-columns: 40px repeat(3, minmax(0, 1fr)) 44px; }
+  .app .crs .crsRow input, .app .crs .crsSession input, .app .crs .crsNote input { height: 46px; }
+  .app .crs .crsStatic { height: 46px; }
+  .app .crs .crsTick { width: 44px; height: 44px; }
+  .app .crs .crsTools button { min-height: 40px; }
+  .app .crs .crsLink { min-height: 40px; }
+  .crsRpe { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .app .crs .crsRpe button { height: 46px; }
+  .crsSwapBack { padding: 0; align-items: end; }
+  .crsSwap { width: 100%; max-height: calc(100dvh - 40px); border-radius: 18px 18px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .crs .crsTick, .app .crs .crsRpe button, .app .crs .crsTools button { transition: background-color .12s, border-color .12s, color .12s; }
+}

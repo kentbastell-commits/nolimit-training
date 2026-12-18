@@ -21,7 +21,8 @@ export async function reviewCalendarSessions(clientId: string) {
     date: w.scheduledDate, draft: w.isDraft, hasRevision: revisions.some(r => r.id === w.assignedWorkoutId),
     locked: w.completionStatus === "Completed" || logs.some(l => l.id === w.assignedWorkoutId), version: token(w) })) };
 }
-export async function cloneCalendarSession(tx: SessionTx, source: Assigned, clientId = source.clientId) {
+// `copied` (optional) is filled with old template id -> new template id.
+export async function cloneCalendarSession(tx: SessionTx, source: Assigned, clientId = source.clientId, copied?: Map<string, string>) {
   const [program] = await tx.select().from(programs).where(eq(programs.programId, source.programId!));
   if (!program) throw new SessionEditError(409, "sessionUnavailable");
   const programId = `PR-CP-${randomUUID()}`;
@@ -32,6 +33,7 @@ export async function cloneCalendarSession(tx: SessionTx, source: Assigned, clie
   if (!templates.length) throw new SessionEditError(409, "sessionUnavailable");
   for (const row of templates) {
     const templateId = `WT-${randomUUID()}`;
+    copied?.set(row.templateId, templateId);
     await tx.insert(workoutTemplates).values({ ...row, templateId, programId, week: 1, day: 1 });
     const sets = await tx.select().from(setPrescriptions).where(eq(setPrescriptions.templateId, row.templateId));
     if (sets.length) await tx.insert(setPrescriptions).values(sets.map(s => ({ ...s, templateId, prescriptionId: `SP-${randomUUID()}` })));
