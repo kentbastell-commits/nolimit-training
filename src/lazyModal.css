@@ -1,0 +1,27 @@
+/* Shown while a modal's code is still downloading. Non-blocking (the page
+   stays usable if the download stalls) and delayed, so a normal fast load
+   never flashes it. Above every overlay (builder editor 3200, exercise modal
+   4300, markup 4600), below toasts (5000). Own colours: no theme tokens. */
+.lazyModalNotice {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4900;
+  max-width: min(340px, calc(100vw - 48px));
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #181814;
+  color: #f3ede0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
+  opacity: 0;
+  animation: lazyModalNoticeIn 0.18s ease 0.35s forwards;
+}
+@keyframes lazyModalNoticeIn {
+  to { opacity: 1; }
+}

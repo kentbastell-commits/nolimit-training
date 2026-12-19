@@ -247,6 +247,7 @@ const CoachTeamsPage = withSuspense(() => import("./CoachTeamsPage"));
 const CoachRevenuePage = withSuspense(() => import("./CoachRevenuePage"));
 import ErrorBoundary from "./ErrorBoundary";
 import { appendCoachNote, uploadClipWithProgress } from "./coachLive";
+import { lazyModal, warmLazyModals } from "./lazyModal";
 const CoachBuilderPage = withSuspense(() => import("./CoachBuilderPage"));
 const CoachLibraryPage = withSuspense(() => import("./CoachLibraryPage"));
 const CoachTestsPage = withSuspense(() => import("./CoachTestsPage"));
@@ -257,21 +258,23 @@ const CheckInsPage = withSuspense(() => import("./CheckInsPage"));
 const CoachStorePage = withSuspense(() => import("./CoachStorePage"));
 
 // Modals/menus are only needed on interaction, never at first paint — split
-// them out with a null fallback so opening one loads its chunk silently.
-const SaveSessionToLibraryDialog = withSuspense(() => import("./SaveSessionToLibraryDialog"), null);
-const WorkoutPlayerModal = withSuspense(() => import("./WorkoutPlayerModal"), null);
-const ContentAssignmentModal = withSuspense(() => import("./ContentAssignmentModal"), null);
-const AddClientModal = withSuspense(() => import("./AddClientModal"), null);
-const ClientProfilePanel = withSuspense(() => import("./ClientProfilePanel"), null);
-const ExerciseModal = withSuspense(() => import("./ExerciseModal"), null);
-const ExerciseHistoryModal = withSuspense(() => import("./ExerciseHistoryModal"), null);
-const CoachEditModal = withSuspense(() => import("./CoachEditModal"), null);
-const CalendarActionMenu = withSuspense(() => import("./CalendarActionMenu"), null);
-const AssignmentDrawer = withSuspense(() => import("./AssignmentDrawer"), null);
-const CreateProgramModal = withSuspense(() => import("./CreateProgramModal"), null);
-const CreateSessionModal = withSuspense(() => import("./CreateSessionModal"), null);
-const CreateFormModal = withSuspense(() => import("./CreateFormModal"), null);
-const ProgramPreviewModal = withSuspense(() => import("./ProgramPreviewModal"), null);
+// them out. lazyModal shows a small notice while the chunk downloads (a null
+// fallback made a slow download look like a dead button) and registers the
+// chunk for the coach console's background warm-up.
+const SaveSessionToLibraryDialog = lazyModal(() => import("./SaveSessionToLibraryDialog"));
+const WorkoutPlayerModal = lazyModal(() => import("./WorkoutPlayerModal"));
+const ContentAssignmentModal = lazyModal(() => import("./ContentAssignmentModal"));
+const AddClientModal = lazyModal(() => import("./AddClientModal"));
+const ClientProfilePanel = lazyModal(() => import("./ClientProfilePanel"));
+const ExerciseModal = lazyModal(() => import("./ExerciseModal"));
+const ExerciseHistoryModal = lazyModal(() => import("./ExerciseHistoryModal"));
+const CoachEditModal = lazyModal(() => import("./CoachEditModal"));
+const CalendarActionMenu = lazyModal(() => import("./CalendarActionMenu"));
+const AssignmentDrawer = lazyModal(() => import("./AssignmentDrawer"));
+const CreateProgramModal = lazyModal(() => import("./CreateProgramModal"));
+const CreateSessionModal = lazyModal(() => import("./CreateSessionModal"));
+const CreateFormModal = lazyModal(() => import("./CreateFormModal"));
+const ProgramPreviewModal = lazyModal(() => import("./ProgramPreviewModal"));
 const Celebration = withSuspense(() => import("./Celebration"), null);
 
 function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisible?: boolean } = {}) {
@@ -2889,6 +2892,14 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coachBackgroundReady]);
 
+  // Once the console is usable, quietly fetch the modal chunks so "Create
+  // Exercise", "Add client" and friends open from the device, not the network.
+  useEffect(() => {
+    if (!coachBackgroundReady) return;
+    const timer = window.setTimeout(() => { void warmLazyModals(); }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [coachBackgroundReady]);
+
   useEffect(() => {
     if (storeLauncherOpen) void loadClients();
   }, [storeLauncherOpen]);
@@ -3632,6 +3643,10 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     }
 
     setSavingExercise(true);
+    // Browser fetch has no timeout: on a stalled link the button sat on
+    // "Saving..." for good. Give up after 45 s and say so.
+    const saveAbort = new AbortController();
+    const saveTimer = window.setTimeout(() => saveAbort.abort(), 45000);
 
     try {
       const composedNotes = composeExerciseNotes(
@@ -3642,6 +3657,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       );
       const response = await fetch("/api/upsertExercise", {
         method: "POST",
+        signal: saveAbort.signal,
         headers: {
           "Content-Type": "application/json",
         },
@@ -3732,8 +3748,9 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       );
     } catch (error) {
       console.error(error);
-      notify("Could not save exercise.", "error");
+      notify(saveAbort.signal.aborted ? t("exerciseSaveTimedOut") : "Could not save exercise.", "error");
     } finally {
+      window.clearTimeout(saveTimer);
       setSavingExercise(false);
     }
   };
