@@ -11,7 +11,7 @@ import { coachingDate, coachingToday } from "./coachingCalendar";
 import {
   AI_PARTS, addDays, block, blocksText, buildLoadRows, buildMetricChanges, buildStrengthChanges, buildWeekSessions,
   isDay, loadBlocks, longDateEn, metricBlocks, newReportDoc, normalizeDoc, partBlocks, partHasContent, rangeEn, rangeZh,
-  replacePart, reportBodyHtml, reportFileName, reportPrintHtml, reportWordHtml, REPORT_CSS, sessionsToBlocks, signedPct,
+  replacePart, reportAthleteNames, reportBodyHtml, reportFileName, reportPrintHtml, reportWordHtml, REPORT_CSS, sessionsToBlocks, signedPct,
   tableRows, totalLoad, upsertOptionalPart, weekDataText, weekStartOf,
   type AiPart, type MetricChange, type ReportBlock, type ReportBlockType, type ReportDoc, type ReportHeader,
 } from "./weeklyReport";
@@ -182,7 +182,7 @@ export default function WeeklyReportPage({ clients, coachName, notify }: {
     if (createBusy) return;
     if (!isDay(draftFrom) || !isDay(draftTo) || draftTo < draftFrom) return;
     const client = clients.find((item) => item.clientCode === draftClient);
-    const athleteEn = client ? client.name : draftName.trim();
+    let athleteEn = client ? client.name : draftName.trim();
     if (!athleteEn && !draftNameZh.trim()) return;
     setCreateBusy(true);
     try {
@@ -197,15 +197,19 @@ export default function WeeklyReportPage({ clients, coachName, notify }: {
           const header = previous?.content?.header as Partial<ReportHeader> | undefined;
           if (header) {
             baseHeader = header;
-            if (client && previous.clientId === client.clientCode && !zhName) zhName = String(header.athleteZh || "");
+            if (client && previous.clientId === client.clientCode) {
+              if (!zhName) zhName = String(header.athleteZh || "");
+              if (header.athleteEn?.trim()) athleteEn = header.athleteEn.trim();
+            }
           }
         } catch {
           // the default heading is used instead
         }
       }
-      const content = newReportDoc({ from: draftFrom, to: draftTo, reportDate: today, athleteEn, athleteZh: zhName, coachEn: coachName, base: baseHeader });
+      const names = reportAthleteNames(athleteEn, zhName);
+      const content = newReportDoc({ from: draftFrom, to: draftTo, reportDate: today, athleteEn: names.en, athleteZh: names.zh, coachEn: coachName, base: baseHeader });
       const data = await postJson("/api/weeklyReports", {
-        clientId: client?.clientCode || "", athleteName: athleteEn || zhName, weekStart: draftFrom, weekEnd: draftTo, title: "", content,
+        clientId: client?.clientCode || "", athleteName: names.en || names.zh, weekStart: draftFrom, weekEnd: draftTo, title: "", content,
       });
       setCreating(false);
       setDraftName(""); setDraftNameZh("");
@@ -321,7 +325,7 @@ export default function WeeklyReportPage({ clients, coachName, notify }: {
   };
   const aiContext = (extra: Record<string, string> = {}) => {
     const current = docRef.current!;
-    return { datesEn: current.header.datesEn, datesZh: current.header.datesZh, notes: current.notes, data: current.useData ? dataText : "", ...extra };
+    return { datesEn: current.header.datesEn, datesZh: current.header.datesZh, reportDateEn: current.header.reportDateEn, reportDateZh: current.header.reportDateZh, notes: current.notes, data: current.useData ? dataText : "", ...extra };
   };
   const aiError = (error: any) => notify(t("wrAiFailed", { reason: error?.name === "AbortError" ? "" : error?.message || "" }).trim(), "error");
 

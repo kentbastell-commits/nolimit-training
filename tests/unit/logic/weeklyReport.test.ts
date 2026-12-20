@@ -29,6 +29,16 @@ describe("report dates", () => {
 });
 
 describe("report template", () => {
+  it("uses the confirmed bilingual name for the account nickname and repairs existing report text", () => {
+    const fresh = newReportDoc({ from: "2026-12-14", to: "2026-12-20", reportDate: "2026-12-20", athleteEn: "mei小ni" });
+    expect(fresh.header).toMatchObject({ athleteEn: "Li Meini", athleteZh: "李美妮" });
+    const repaired = normalizeDoc({ header: { athleteEn: "mei小ni", athleteZh: "Li Meini" }, blocks: [block("paragraph", "mei小ni trained.", "Li Meini完成训练。") ] }, fresh);
+    expect(repaired.header).toMatchObject({ athleteEn: "Li Meini", athleteZh: "李美妮" });
+    expect(repaired.blocks[0]).toMatchObject({ en: "Li Meini trained.", zh: "李美妮完成训练。" });
+    expect(reportFileName(repaired, "2026-12-14", "2026-12-20")).toMatch(/^Li_Meini_/);
+    const other = newReportDoc({ from: "2026-12-14", to: "2026-12-20", reportDate: "2026-12-20", athleteEn: "Someone Else", athleteZh: "其他姓名" });
+    expect(normalizeDoc(other, other).header).toMatchObject({ athleteEn: "Someone Else", athleteZh: "其他姓名" });
+  });
   it("starts with the four official sections and the athlete's heading", () => {
     const d = doc();
     expect(d.blocks.filter((b) => b.type === "section").map((b) => b.zh)).toEqual([

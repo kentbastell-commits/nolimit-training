@@ -46,6 +46,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const raw = body.context && typeof body.context === "object" ? body.context : {};
     const context: DraftContext & { notes: string; data: string; current: string; instruction: string } = {
       datesEn: String(raw.datesEn || ""), datesZh: String(raw.datesZh || ""), notes: String(raw.notes || ""),
+      reportDateEn: String(raw.reportDateEn || ""), reportDateZh: String(raw.reportDateZh || ""),
       data: String(raw.data || ""), previous: String(raw.previous || ""), current: String(raw.current || ""),
       instruction: String(raw.instruction || ""),
     };

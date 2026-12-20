@@ -85,12 +85,26 @@ export const DEFAULT_HEADER: Pick<ReportHeader, "runningZh" | "titleZh" | "title
   titleEn: "National Climbing Team – Boulder & Lead\nWeekly Strength and Conditioning Report",
 };
 
+// Kent confirmed these report names against his December 9–13 report.
+// Account nicknames are not the names used in a formal team report.
+export function reportAthleteNames(en = "", zh = "") {
+  const known = /^(?:mei小ni|li\s+meini|李美妮)$/i;
+  if (known.test(en.trim()) || known.test(zh.trim())) {
+    return {
+      en: !en.trim() || known.test(en.trim()) ? "Li Meini" : en,
+      zh: !zh.trim() || known.test(zh.trim()) ? "李美妮" : zh,
+    };
+  }
+  return { en, zh };
+}
+
 export function newReportDoc(input: {
   from: string; to: string; reportDate: string;
   athleteEn?: string; athleteZh?: string; coachEn?: string; coachZh?: string;
   base?: Partial<ReportHeader> | null;
 }): ReportDoc {
   const base = input.base || {};
+  const athlete = reportAthleteNames(input.athleteEn, input.athleteZh);
   return {
     version: 1,
     notes: "",
@@ -99,8 +113,8 @@ export function newReportDoc(input: {
       runningZh: base.runningZh ?? DEFAULT_HEADER.runningZh,
       titleZh: base.titleZh ?? DEFAULT_HEADER.titleZh,
       titleEn: base.titleEn ?? DEFAULT_HEADER.titleEn,
-      athleteZh: input.athleteZh || "",
-      athleteEn: input.athleteEn || "",
+      athleteZh: athlete.zh,
+      athleteEn: athlete.en,
       coachZh: base.coachZh ?? input.coachZh ?? input.coachEn ?? "",
       coachEn: base.coachEn ?? input.coachEn ?? "",
       datesZh: rangeZh(input.from, input.to),
@@ -141,7 +155,16 @@ export function normalizeDoc(value: unknown, fallback: ReportDoc): ReportDoc {
     const stored = (raw.header as Partial<ReportHeader> | undefined)?.[name];
     if (typeof stored === "string") header[name] = stored;
   }
-  return { version: 1, header, blocks, notes: String(raw.notes ?? ""), useData: raw.useData !== false };
+  const athlete = reportAthleteNames(header.athleteEn, header.athleteZh);
+  header.athleteEn = athlete.en;
+  header.athleteZh = athlete.zh;
+  const namedBlocks = athlete.en === "Li Meini" && athlete.zh === "李美妮"
+    ? blocks.map((item) => ({ ...item,
+        en: item.en.replace(/mei小ni|李美妮|\bLi\s+Meini\b/gi, "Li Meini"),
+        zh: item.zh.replace(/mei小ni|\bLi\s+Meini\b/gi, "李美妮"),
+      }))
+    : blocks;
+  return { version: 1, header, blocks: namedBlocks, notes: String(raw.notes ?? ""), useData: raw.useData !== false };
 }
 
 const isEmpty = (item: ReportBlock) => !item.en.trim() && !item.zh.trim();
@@ -517,9 +540,9 @@ export const REPORT_CSS = `
 .wr-title .zh { font-size: 16pt; font-weight: 700; }
 .wr-title .en { font-size: 14pt; font-weight: 700; line-height: 1.3; }
 .wr-meta { margin: 0 0 16pt; }
-.wr-meta p { margin: 0; text-align: center; }
+.wr-meta p { margin: 0; text-align: left; }
 .wr-meta .en { text-align: left; font-size: 9.5pt; color: #333; }
-.wr-section { margin: 18pt 0 8pt; font-size: 14pt; font-weight: 700; }
+.wr-section { margin: 18pt 0 8pt; font-size: 14pt; font-weight: 700; break-after: avoid; page-break-after: avoid; }
 .wr-section .en { font-size: 12pt; }
 .wr-subheading, .wr-day { margin: 12pt 0 4pt; font-size: 11pt; font-weight: 700; break-after: avoid; }
 .wr-subheading .en, .wr-day .en { font-size: 10.5pt; }
@@ -528,7 +551,7 @@ export const REPORT_CSS = `
 .wr-para .zh { text-align: justify; }
 .wr-para .en { font-size: 9.5pt; color: #333; margin-top: 2pt; }
 .wr-list { margin: 0 0 8pt; }
-.wr-list p { margin: 0; text-align: center; }
+.wr-list p { margin: 0; text-align: left; break-inside: avoid; page-break-inside: avoid; }
 .wr-table { border-collapse: collapse; width: 100%; margin: 4pt 0 10pt; font-size: 9.5pt; }
 .wr-table tr { break-inside: avoid; page-break-inside: avoid; }
 .wr-table th, .wr-table td { border: 0.75pt solid #000; padding: 3pt 5pt; text-align: center; vertical-align: middle; }

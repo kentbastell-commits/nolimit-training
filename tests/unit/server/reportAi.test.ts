@@ -1,8 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { blockMessages, cleanBlocks, maskNames, parseJsonLoose, partMessages, translateMessages } from "../../../server/reportAi.ts";
+import { describe, expect, it, vi } from "vitest";
+import { blockMessages, cleanBlocks, draftPart, maskNames, parseJsonLoose, partMessages, reviseBlock, translateBlock, translateMessages } from "../../../server/reportAi.ts";
+import { llmChat } from "../../../server/db/translate.ts";
+vi.mock("../../../server/db/translate.ts", () => ({ llmChat: vi.fn() }));
 
 describe("athlete name masking", () => {
   const names = () => maskNames([{ en: "Li Meini", zh: "李美妮" }]);
+  it("masks the historical account nickname and restores the formal bilingual name", () => {
+    const one = names();
+    const masked = one.mask("mei小ni trained. mei小ni完成训练。");
+    expect(masked).not.toContain("mei小ni");
+    expect(one.unmask(masked, "en")).toBe("Li Meini trained. Li Meini完成训练。");
+    expect(one.unmask(masked, "zh")).toBe("李美妮 trained. 李美妮完成训练。");
+  });
   it("removes every form of the name before the text leaves the server", () => {
     const masked = names().mask("Meini (李美妮) had a mild back injury. LI MEINI trained well; 美妮态度优秀. Li Meini's focus was high. meini slept badly.");
     expect(masked).not.toMatch(/Meini|美妮|李美妮/i);
@@ -75,9 +84,19 @@ describe("reading the model's answer", () => {
     expect(cleanBlocks(null)).toEqual([]);
     expect(cleanBlocks({ blocks: "nope" })).toEqual([]);
   });
+  it("preserves separate exercise lines when a model returns list arrays", () => {
+    expect(cleanBlocks({ blocks: [{ type: "list", en: ["Cable row (2 x 8)", "Calf hold (3 x 45 s)"], zh: ["绳索划船（2 x 8）", "提踵保持（3 x 45秒）"] }] })).toEqual([
+      { type: "list", en: "Cable row (2 x 8)\nCalf hold (3 x 45 s)", zh: "绳索划船（2 x 8）\n提踵保持（3 x 45秒）" },
+    ]);
+  });
 });
 
 describe("prompts", () => {
+  it("sends a separate report date without treating the last training date as the report date", () => {
+    const user = partMessages("issues", { datesEn: "December 14–20, 2026", reportDateEn: "December 22, 2026", notes: "Discomfort yesterday." })[1].content;
+    expect(user).toContain("Report date (reference for relative dates): December 22, 2026");
+    expect(user).toContain("Discomfort yesterday.");
+  });
   it("tells the model to use only the coach's facts and to answer with JSON", () => {
     const [system, user] = partMessages("objectives", { notes: "Goal: pain management.", data: "2026-12-09: General prep", datesEn: "December 9–13, 2026", glossary: [{ en: "Bench Pull", zh: "俯卧划船" }] });
     expect(system.content).toContain("Use ONLY facts");
@@ -99,5 +118,28 @@ describe("prompts", () => {
     expect(blockMessages({ type: "table", en: "a | b", zh: "" }, { instruction: "x" })[1].content).toContain("cells separated by ' | '");
     expect(translateMessages("Date | Load", "zh", "table")[1].content).toContain("every number unchanged");
     expect(translateMessages("Hello", "en", "paragraph")[1].content).toContain("professional English");
+  });
+});
+
+describe("writing guidance on the actual model call", () => {
+  it("applies examples to drafting, rewriting and translation while masking names", async () => {
+    const mock = vi.mocked(llmChat);
+    mock.mockResolvedValueOnce({ ok: true, text: JSON.stringify({ blocks: [{ type: "paragraph", en: "ATHLETE_1 trained.", zh: "ATHLETE_1完成训练。" }] }) });
+    const people = [{ en: "Li Meini", zh: "李美妮" }];
+    const draft = await draftPart("summary", { notes: "mei小ni trained.", reportDateEn: "December 20, 2026" }, people);
+    expect(draft).toMatchObject({ ok: true, blocks: [{ en: "Li Meini trained.", zh: "李美妮完成训练。" }] });
+    mock.mockResolvedValueOnce({ ok: true, text: JSON.stringify({ en: "3 x 45 s", zh: "3 x 45秒" }) });
+    await reviseBlock({ type: "list", en: "Li Meini: 3 x 10", zh: "" }, { instruction: "Correct to 3 x 45 s." }, people);
+    mock.mockResolvedValueOnce({ ok: true, text: JSON.stringify({ text: "俯卧划船" }) });
+    await translateBlock("Bench pull", "zh", "list", [], people);
+    for (const [messages] of mock.mock.calls.slice(-3)) {
+      expect(messages[0].content).toContain("WRITING STANDARD");
+      expect(messages[0].content).toContain("WORDING EXAMPLES");
+      expect(messages[0].content).toContain("NEVER copy a fact");
+      expect(messages[0].content).toContain("Do not insert 'to confirm'");
+      expect(messages[0].content).toContain("Do not apply an athlete-specific prescription as a default");
+      expect(messages[1].content).not.toMatch(/Li Meini|李美妮|mei小ni/);
+    }
+    expect(mock.mock.calls.at(-2)![0][1].content).toContain("Correct to 3 x 45 s.");
   });
 });
