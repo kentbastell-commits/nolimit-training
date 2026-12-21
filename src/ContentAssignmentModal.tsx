@@ -2,6 +2,7 @@
 import "./ContentAssignmentModal.css";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Suspense, lazy, useState } from "react";
+import TestInstructions from "./TestInstructions";
 import { displayAnswer } from "./contentAnswers";
 import { localizedOptions } from "./localizedOptions";
 
@@ -162,12 +163,10 @@ export default function ContentAssignmentModal({
                               {item.unit ? ` (${item.unit})` : ""}
                             </span>
                             {item.instructions || item.instructionsCn ? (
-                              <small>
-                                {localizeText(
-                                  item.instructions || "",
-                                  item.instructionsCn
-                                )}
-                              </small>
+                              <TestInstructions text={localizeText(
+                                item.instructions || "",
+                                item.instructionsCn
+                              )} />
                             ) : null}
                           </div>
 

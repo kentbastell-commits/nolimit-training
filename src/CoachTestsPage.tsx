@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import "./CoachTestsPage.css";
 import type { SavedTestTemplate } from "./appCore";
+import TestInstructions from "./TestInstructions";
 import PortalToApp from "./PortalToApp";
 import { TEST_CALCULATIONS, calculationFor } from "./testCalculations";
 import {
@@ -165,7 +166,13 @@ export default function CoachTestsPage(props: { [key: string]: any }) {
         id: `T${current.length + 1}`,
         testId: test.testId,
         testName: test.testName,
-        metricType: METRIC_MAP[test.resultMetric] || "Score",
+        testNameCn: test.testNameCn || "",
+        instructions: test.protocol || "",
+        instructionsCn: test.protocolCn || "",
+        // Time opens the distance + pace form. A timed hold needs seconds only.
+        metricType: test.resultMetric === "Time" && test.resultUnit === "s" && /\bhold\b/i.test(test.testName)
+          ? "Score"
+          : METRIC_MAP[test.resultMetric] || "Score",
         unit: test.resultUnit || "score",
         createsMetric: Boolean(
           test.calculation && test.calculation !== "None"
@@ -629,15 +636,15 @@ export default function CoachTestsPage(props: { [key: string]: any }) {
                 })()}
 
                 <div className="ctpItemsLabel">{t("testsLibProtocol")}</div>
-                <p className="ctpLibProtocol">
-                  {zh && selectedLib.protocolCn
-                    ? selectedLib.protocolCn
-                    : selectedLib.protocol}
-                </p>
-                {(zh ? selectedLib.protocol : selectedLib.protocolCn) && (
-                  <p className="ctpLibProtocol ctpLibProtocolAlt">
-                    {zh ? selectedLib.protocol : selectedLib.protocolCn}
-                  </p>
+                <div className="ctpLibProtocol">
+                  <TestInstructions text={zh
+                    ? selectedLib.protocolCn || selectedLib.protocol
+                    : selectedLib.protocol || selectedLib.protocolCn} />
+                </div>
+                {selectedLib.protocol && selectedLib.protocolCn && (
+                  <div className="ctpLibProtocol ctpLibProtocolAlt">
+                    <TestInstructions text={zh ? selectedLib.protocol : selectedLib.protocolCn} />
+                  </div>
                 )}
               </div>
             </motion.div>

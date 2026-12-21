@@ -23,6 +23,18 @@ const baseProps = {
 };
 
 describe("ContentAssignmentModal", () => {
+  it("shows the selected language's test steps as a list and preserves plain instructions", () => {
+    render(<ContentAssignmentModal {...baseProps} activeAssignmentIsTest
+      localizeText={(en: string, zh?: string) => zh || en}
+      activeTestTemplate={{ name: "Test", items: [
+        {testItemId: "1", testName: "MVC", instructions: "Tap Tare", instructionsCn: "1. 准备\n• 点击归零\n• 选择左手"},
+        {testItemId: "2", testName: "Jump", instructions: "Record height"},
+      ] }} />);
+    expect(screen.getByText("点击归零").tagName).toBe("LI");
+    expect(screen.queryByText("Tap Tare")).not.toBeInTheDocument();
+    expect(screen.getByText("Record height")).toBeInTheDocument();
+  });
+
   it("shows Chinese choices while submitting the stable original value", () => {
     const update = vi.fn();
     render(<ContentAssignmentModal {...baseProps}

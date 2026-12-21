@@ -1,0 +1,22 @@
+.testInstructions {
+  display: grid;
+  gap: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #3c3a33;
+}
+.testInstructions strong {
+  color: #211f19;
+  font-weight: 750;
+}
+.testInstructions ul {
+  margin: 4px 0 0;
+  padding-inline-start: 1.25em;
+  list-style: disc;
+}
+.testInstructions li + li { margin-top: 5px; }
+.testInstructions li::marker { color: #956923; }
+.testResultHeader .testInstructions { margin-top: 8px; }

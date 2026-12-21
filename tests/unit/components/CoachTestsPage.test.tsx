@@ -43,6 +43,21 @@ const baseProps: any = {
 const openBatteries = () => fireEvent.click(screen.getByText("My Test Batteries"));
 
 describe("CoachTestsPage", () => {
+  it("carries bilingual instructions into a battery and accepts a timed hold as a single score", () => {
+    const setTestItems = vi.fn();
+    const test = {
+      recordId: "TST-1", testId: "TST-1", testName: "60% MVC Hold",
+      testNameCn: "60% MVC 保持", category: "Energy Systems", resultMetric: "Time", resultUnit: "s",
+      protocol: "1. Start\n• Tap Tare", protocolCn: "1. 准备\n• 点击归零",
+    };
+    render(<CoachTestsPage {...baseProps} testBatteryModalOpen testLibraryTests={[test]} setTestItems={setTestItems} />);
+    fireEvent.click(screen.getByText(test.testName));
+    expect(setTestItems.mock.calls[0][0]([])[0]).toMatchObject({
+      instructions: test.protocol, instructionsCn: test.protocolCn, testNameCn: test.testNameCn,
+      unit: "s", metricType: "Score",
+    });
+  });
+
   it("shows the empty state and loads templates on mount", () => {
     render(<CoachTestsPage {...baseProps} />);
     expect(baseProps.loadTestTemplates).toHaveBeenCalled();
