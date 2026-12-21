@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import "./CoachTestsPage.css";
 import type { SavedTestTemplate } from "./appCore";
+import { libraryTestItem } from "./libraryTestItem";
 import TestInstructions from "./TestInstructions";
 import PortalToApp from "./PortalToApp";
 import { TEST_CALCULATIONS, calculationFor } from "./testCalculations";
@@ -146,41 +147,12 @@ export default function CoachTestsPage(props: { [key: string]: any }) {
     }
   };
 
-  // Map a canonical test onto a battery item (the shape the battery save
-  // API already stores).
-  const METRIC_MAP: Record<string, string> = {
-    Load: "Weight", Time: "Time", Distance: "Distance", Reps: "Reps",
-    Height: "Height", Watts: "Power", Force: "Power", Score: "Score",
-  };
-  const CALC_MAP: Record<string, string> = {
-    "e1RM (Epley)": "Epley 1RM",
-    "MAS (m/s)": "Max Aerobic Speed (m/s)",
-    "Pace (min/km)": "Run Pace (min/km)",
-    "Relative (per kg)": "Relative Strength (x BW)",
-    RSI: "Reactive Strength Index (RSI)",
-  };
   const addTestToBattery = (test: any) => {
     setTestItems((current: any[]) => [
       ...current,
       {
         id: `T${current.length + 1}`,
-        testId: test.testId,
-        testName: test.testName,
-        testNameCn: test.testNameCn || "",
-        instructions: test.protocol || "",
-        instructionsCn: test.protocolCn || "",
-        // Time opens the distance + pace form. A timed hold needs seconds only.
-        metricType: test.resultMetric === "Time" && test.resultUnit === "s" && /\bhold\b/i.test(test.testName)
-          ? "Score"
-          : METRIC_MAP[test.resultMetric] || "Score",
-        unit: test.resultUnit || "score",
-        createsMetric: Boolean(
-          test.calculation && test.calculation !== "None"
-        ),
-        metricName: test.testName,
-        metricUnit: test.resultUnit || "",
-        calculationMethod: CALC_MAP[test.calculation] || "Direct Value",
-        inputUnit: "",
+        ...libraryTestItem(test),
       },
     ]);
   };

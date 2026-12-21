@@ -60,6 +60,10 @@ export async function listTestTemplates(): Promise<TestTemplatesOpResult> {
   return await pg.listTestTemplates();
 }
 
+export async function prepareLibraryTest(id: string): Promise<TestTemplatesOpResult> {
+  return invalidated(await pg.prepareLibraryTest(id));
+}
+
 export async function createTestTemplate(
   input: CreateTestTemplateInput
 ): Promise<TestTemplatesOpResult> {

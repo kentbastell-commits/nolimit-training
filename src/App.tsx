@@ -1,3 +1,6 @@
+import CalendarTestPicker from "./CalendarTestPicker";
+import { libraryChoices, resolveTestTemplate, assignedTest, isLibraryChoice } from "./calendarTests";
+import { isLibrarySnapshot } from "./libraryTestItem";
 import { groupWorkoutVideos, type WorkoutVideo } from "./videoSessionGrouping";
 import { clientTags } from "./clientIdentity";
 import type { ProfilePayload } from "./clientProfile";
@@ -2023,9 +2026,12 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       inputUnit: "kg x reps",
     },
   ]);
-  const [savedTestTemplates, setSavedTestTemplates] = useState<
+  const [allTestTemplates, setAllTestTemplates] = useState<
     SavedTestTemplate[]
   >([]);
+  const savedTestTemplates = useMemo(
+    () => allTestTemplates.filter(test => !isLibrarySnapshot(test.testTemplateId)), [allTestTemplates]
+  );
   const [savedTestSearch, setSavedTestSearch] = useState("");
   const [selectedSavedTestId, setSelectedSavedTestId] = useState("");
   const [editingTestTemplate, setEditingTestTemplate] = useState<{
@@ -2036,6 +2042,8 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
   const [savingTestTemplate, setSavingTestTemplate] = useState(false);
   // Canonical Test Library (physical tests bound to exercises/metrics).
   const [testLibraryTests, setTestLibraryTests] = useState<any[]>([]);
+  const individualTests = useMemo(() => libraryChoices(testLibraryTests), [testLibraryTests]);
+  const selectableTests = useMemo(() => [...individualTests, ...savedTestTemplates], [individualTests, savedTestTemplates]);
   const [testLibraryLoading, setTestLibraryLoading] = useState(false);
   // Battery builder modal on the Tests page (replaces the old Workouts hop).
   const [testBatteryModalOpen, setTestBatteryModalOpen] = useState(false);
@@ -4047,11 +4055,11 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     try {
       const response = await fetch("/api/testLibrary");
       const data = await response.json();
-      if (response.ok && Array.isArray(data.tests)) {
-        setTestLibraryTests(data.tests);
-      }
+      if (!response.ok || !Array.isArray(data.tests)) throw new Error("Test library unavailable");
+      setTestLibraryTests(data.tests);
     } catch (error) {
       console.error(error);
+      notify(localizeText("Could not load the test library. Please reopen it.", "测试库加载失败，请重新打开。"), "error");
     } finally {
       setTestLibraryLoading(false);
     }
@@ -4066,7 +4074,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     }
 
     if (!shouldForce && cached && isFreshCache(cached.timestamp)) {
-      setSavedTestTemplates(cached.data);
+      setAllTestTemplates(cached.data);
 
       if (!selectedSavedTestId && cached.data.length > 0) {
         setSelectedSavedTestId(cached.data[0].testTemplateId);
@@ -4081,7 +4089,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       : readPersistentCache<SavedTestTemplate[]>(CACHE_KEYS.testTemplates);
     if (persistentCache) {
       testTemplatesCacheRef.current = persistentCache;
-      setSavedTestTemplates(persistentCache.data);
+      setAllTestTemplates(persistentCache.data);
 
       if (!selectedSavedTestId && persistentCache.data.length > 0) {
         setSelectedSavedTestId(persistentCache.data[0].testTemplateId);
@@ -4106,7 +4114,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       const tests = data.tests || [];
       testTemplatesCacheRef.current = { data: tests, timestamp: Date.now() };
       writePersistentCache(CACHE_KEYS.testTemplates, tests);
-      setSavedTestTemplates(tests);
+      setAllTestTemplates(tests);
 
       if (!selectedSavedTestId && tests.length > 0) {
         setSelectedSavedTestId(tests[0].testTemplateId);
@@ -4119,6 +4127,11 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     } finally {
       setTestTemplatesLoading(false);
     }
+  };
+
+  const loadTestChoices = () => {
+    if (!testTemplatesLoading) void loadTestTemplates();
+    void loadTestLibrary(true);
   };
 
   const loadContentAssignments = async (client: Client = selectedClient as Client) => {
@@ -4555,9 +4568,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     if (assignmentType === "Program") return;
 
     if (assignmentType === "Physical Test") {
-      if (!testTemplatesLoading) {
-        void loadTestTemplates();
-      }
+      loadTestChoices();
       return;
     }
 
@@ -4952,12 +4963,12 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
           meta: `${program.durationWeeks || "--"} weeks`,
         }))
       : assignmentType === "Physical Test"
-      ? savedTestTemplates
+      ? selectableTests
           .filter((test) => test.status !== "Archived")
           .map((test) => ({
             id: test.testTemplateId,
-            label: test.name || test.testTemplateId || "Untitled Test",
-            meta: `${test.items.length} test${test.items.length === 1 ? "" : "s"}`,
+            label: localizeText(test.name, test.nameCn) || test.testTemplateId,
+            meta: isLibraryChoice(test.testTemplateId) ? t("testsLibTab") : t("testsMineTab"),
           }))
       : savedFormTemplates
           .filter((form) => form.status !== "Archived")
@@ -5283,12 +5294,14 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     setCreatingAssignment(true);
 
     try {
+      const resolvedTemplateId = nextAssignmentType === "Physical Test"
+        ? await resolveTestTemplate(nextTemplateId) : nextTemplateId;
       const response = await fetch("/api/assignContent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           assignmentType: nextAssignmentType,
-          templateId: nextTemplateId,
+          templateId: resolvedTemplateId,
           templateName: selectedAssignmentTemplate?.label || "",
           clientId: client.id,
           clientCode: client.clientCode,
@@ -5306,13 +5319,22 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       }
 
       if (selectedClient?.id === client.id) {
-        await loadContentAssignments(client);
+        // The assignment already exists even if refreshing the list fails.
+        // Close the picker so retrying a refresh cannot schedule it twice.
+        try {
+          await loadContentAssignments(client);
+        } catch {
+          setShowAssignmentDrawer(false);
+          notify(localizeText("Assigned. Refresh to see the updated calendar.", "已分配，请刷新日历查看。"));
+          return true;
+        }
       }
 
       setCalendarAnchorDate(nextDueDate);
       setAssignmentDueDate(coachingToday());
       notify(`${nextAssignmentType} assigned to ${client.name}.`, "success");
       setShowAssignmentDrawer(false);
+      return true;
     } catch (error) {
       console.error(error);
       notify("Could not create assignment.", "error");
@@ -5944,12 +5966,22 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     }
   };
 
-  // "Add from Library" → "Add Test": place a test battery on the target day.
+  // A program day can contain a single library test or a saved battery.
   // A test day is a session with no exercises and a testTemplateId — on
   // assign it becomes an assigned test on the athlete's calendar.
-  const insertTestFromLibrary = (test: SavedTestTemplate) => {
-    if (!libPickTarget) return;
+  const insertTestFromLibrary = async (test: SavedTestTemplate) => {
+    if (!libPickTarget || libPickLoadingId) return;
     const { w, d } = libPickTarget;
+    setLibPickLoadingId(test.testTemplateId);
+    let testTemplateId: string;
+    try {
+      testTemplateId = await resolveTestTemplate(test.testTemplateId);
+    } catch {
+      notify(localizeText("Could not add this test. Please try again.", "添加测试失败，请重试。"), "error");
+      return;
+    } finally {
+      setLibPickLoadingId("");
+    }
     setProgramSessions((current) => [
       ...current,
       {
@@ -5964,7 +5996,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
         estimatedDuration: "",
         intensity: "Moderate",
         isSingleWorkout: false,
-        testTemplateId: test.testTemplateId,
+        testTemplateId,
         exercises: [],
       },
     ]);
@@ -6133,7 +6165,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     }
   };
 
-  // Calendar library picker: schedule a test battery on the date.
+  // Schedule a selected test or battery only after calendar confirmation.
   const assignLibraryTestToDate = async (
     test: SavedTestTemplate,
     date: string
@@ -6141,13 +6173,13 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     if (!selectedClient) return;
     setCalLibPickBusyId(test.testTemplateId);
     try {
-      await createContentAssignment({
+      const assigned = await createContentAssignment({
         assignmentType: "Physical Test",
         assignmentTemplateId: test.testTemplateId,
         assignmentClientId: selectedClient.id,
         assignmentDueDate: date,
       });
-      setCalLibPick(null);
+      if (assigned) setCalLibPick(null);
     } finally {
       setCalLibPickBusyId("");
     }
@@ -8381,12 +8413,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
   const getAssignmentDisplayName = (assignment: ContentAssignment) => {
     const isTest = assignment.assignmentType.toLowerCase().includes("test");
     const savedTemplate = isTest
-      ? savedTestTemplates.find(
-          (test) =>
-            test.testTemplateId === assignment.templateId ||
-            test.recordId === assignment.templateId ||
-            test.name === assignment.templateName
-        )
+      ? assignedTest(allTestTemplates, assignment.templateId, assignment.templateName)
       : savedFormTemplates.find(
           (form) =>
             form.formId === assignment.templateId ||
@@ -17481,7 +17508,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
     if (type === "Program") {
       setAssignmentTemplateId("");
     } else if (type === "Physical Test") {
-      const activeTests = savedTestTemplates.filter(
+      const activeTests = selectableTests.filter(
         (test) => test.status !== "Archived"
       );
 
@@ -17833,15 +17860,11 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
         ? await loadFormTemplates()
         : savedFormTemplates;
     const availableTests: SavedTestTemplate[] =
-      isTest && savedTestTemplates.length === 0
-        ? await loadTestTemplates()
-        : savedTestTemplates;
+      isTest && !allTestTemplates.some(test => test.testTemplateId === assignment.templateId)
+        ? await loadTestTemplates(true)
+        : allTestTemplates;
     const template = isTest
-      ? availableTests.find(
-          (test) =>
-            test.testTemplateId === assignment.templateId ||
-            test.name === assignment.templateName
-        )
+      ? assignedTest(availableTests, assignment.templateId, assignment.templateName)
       : availableForms.find(
           (form) =>
             form.formId === assignment.templateId || form.name === assignment.templateName
@@ -17942,11 +17965,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       : undefined;
   const activeTestTemplate =
     activeContentAssignment && activeAssignmentIsTest
-      ? savedTestTemplates.find(
-          (test) =>
-            test.testTemplateId === activeContentAssignment.templateId ||
-            test.name === activeContentAssignment.templateName
-        )
+      ? assignedTest(allTestTemplates, activeContentAssignment.templateId, activeContentAssignment.templateName)
       : undefined;
 
   const getTestAnswerKey = (item: SavedTestItem, suffix?: string) =>
@@ -18215,7 +18234,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
   const getContentResponseLabel = (response: ContentResponse) => {
     if (response.label) return response.label;
 
-    const matchingTest = savedTestTemplates.find(
+    const matchingTest = allTestTemplates.find(
       (test) => test.testTemplateId === response.templateId
     );
     const matchingItem = matchingTest?.items.find(
@@ -20169,7 +20188,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
               <button key={mode} type="button" onClick={() => {
                 const date = calAddMenu.date; setCalAddMenu(null); setCalLibPickMode(mode);
                 setCalLibPickSearch(""); setCalLibPickPreview(null); setCalLibPick({ date });
-                if (mode === "tests" && !testTemplatesLoading) void loadTestTemplates();
+                if (mode === "tests") loadTestChoices();
               }}><Icon size={18} />{t(label)}</button>)}
           </div>
         </>
@@ -20213,7 +20232,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                   const isTest = kind === "test";
                   const program = isTest ? null : (item as Program);
                   const test = isTest ? (item as SavedTestTemplate) : null;
-                  const title = test?.name || program?.programName || t("untitled");
+                  const title = (test && localizeText(test.name, test.nameCn)) || program?.programName || t("untitled");
                   const exercises = sessions.flatMap((session) => session.exercises || []);
                   return (
                     <div className="calendarAssignPreview">
@@ -20243,8 +20262,8 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                           <div className="calendarAssignPreviewList">
                             {(test?.items || []).map((entry: any) => (
                               <div key={entry.id || entry.testName}>
-                                <strong>{entry.testName}</strong>
-                                <small>{[entry.metricType, entry.unit].filter(Boolean).join(" · ")}</small>
+                                <strong>{localizeText(entry.testName, entry.testNameCn)}</strong>
+                                <small>{[test && isLibraryChoice(test.testTemplateId) ? test.category : entry.metricType, entry.unit].filter(Boolean).join(" · ")}</small>
                               </div>
                             ))}
                           </div>
@@ -20323,6 +20342,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                     onClick={() => {
                       setCalLibPickSearch("");
                       setCalLibPickMode("tests");
+                      loadTestChoices();
                     }}
                   >
                     <Activity size={22} />
@@ -20418,80 +20438,13 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                   );
                 })()}
 
-              {!calLibPickPreview && calLibPickMode === "tests" &&
-                (() => {
-                  const pool = savedTestTemplates.filter(
-                    (test) => test.status !== "Archived"
-                  );
-                  const q = calLibPickSearch.trim().toLowerCase();
-                  const shown = q
-                    ? pool.filter((test) =>
-                        `${test.name} ${test.category || ""}`
-                          .toLowerCase()
-                          .includes(q)
-                      )
-                    : pool;
-                  return (
-                    <>
-                      <input
-                        className="libPickSearch"
-                        placeholder="Search tests…"
-                        value={calLibPickSearch}
-                        onChange={(e) => setCalLibPickSearch(e.target.value)}
-                        autoFocus
-                      />
-                      <div className="libPickList">
-                        {pool.length === 0 && testTemplatesLoading && (
-                          <p className="mbHint">Loading tests…</p>
-                        )}
-                        {pool.length === 0 && !testTemplatesLoading && (
-                          <p className="mbHint">
-                            No test batteries yet. Create one in the Tests tab.
-                          </p>
-                        )}
-                        {pool.length > 0 && shown.length === 0 && (
-                          <p className="mbHint">
-                            Nothing matches “{calLibPickSearch.trim()}”.
-                          </p>
-                        )}
-                        {shown.map((test) => (
-                          <button
-                            key={test.testTemplateId}
-                            type="button"
-                            className="libPickCard"
-                            disabled={Boolean(calLibPickPreviewLoading)}
-                            onClick={() =>
-                              void previewCalendarLibraryItem(
-                                "test",
-                                test,
-                                calLibPick.date
-                              )
-                            }
-                          >
-                            <span className="libPickCardIcon">
-                              <Activity size={19} />
-                            </span>
-                            <span className="libPickCardInfo">
-                              <strong>{test.name}</strong>
-                              <small>
-                                {calLibPickPreviewLoading === test.testTemplateId
-                                  ? "Adding…"
-                                  : [
-                                      test.category,
-                                      `${test.items.length} item${
-                                        test.items.length === 1 ? "" : "s"
-                                      }`,
-                                    ]
-                                      .filter(Boolean)
-                                      .join(" · ")}
-                              </small>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  );
-                })()}
+              {!calLibPickPreview && calLibPickMode === "tests" && (
+                <CalendarTestPicker library={individualTests} batteries={savedTestTemplates}
+                  query={calLibPickSearch} onQuery={setCalLibPickSearch}
+                  loading={testLibraryLoading || testTemplatesLoading}
+                  busy={Boolean(calLibPickPreviewLoading || calLibPickBusyId)}
+                  onChoose={test => void previewCalendarLibraryItem("test", test, calLibPick.date)} />
+              )}
             </div>
           </div>
         </div>
@@ -20600,7 +20553,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
       {libPickTarget && (
         <div
           className="createProgramOverlay"
-          onClick={() => setLibPickTarget(null)}
+          onClick={() => { if (!libPickLoadingId) setLibPickTarget(null); }}
         >
           <div
             className="createProgramModal libPickModal"
@@ -20625,7 +20578,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                 type="button"
                 className="iconActionButton"
                 title="Close"
-                onClick={() => setLibPickTarget(null)}
+                onClick={() => { if (!libPickLoadingId) setLibPickTarget(null); }}
               >
                 <X size={18} />
               </button>
@@ -20669,12 +20622,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                     onClick={() => {
                       setLibPickSearch("");
                       setLibPickMode("tests");
-                      // The test library only loads lazily elsewhere (drawer,
-                      // client view) — the builder must fetch it itself or
-                      // this list is empty until the coach visits Tests.
-                      if (!testTemplatesLoading) {
-                        void loadTestTemplates();
-                      }
+                      loadTestChoices();
                     }}
                   >
                     <Activity size={22} />
@@ -20687,71 +20635,12 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
                 </div>
               )}
 
-              {libPickMode === "tests" &&
-                (() => {
-                  const pool = savedTestTemplates.filter(
-                    (test) => test.status !== "Archived"
-                  );
-                  const q = libPickSearch.trim().toLowerCase();
-                  const shown = q
-                    ? pool.filter((test) =>
-                        `${test.name} ${test.category || ""}`
-                          .toLowerCase()
-                          .includes(q)
-                      )
-                    : pool;
-                  return (
-                    <>
-                      <input
-                        className="libPickSearch"
-                        placeholder="Search tests…"
-                        value={libPickSearch}
-                        onChange={(e) => setLibPickSearch(e.target.value)}
-                        autoFocus
-                      />
-                      <div className="libPickList">
-                        {pool.length === 0 && testTemplatesLoading && (
-                          <p className="mbHint">Loading tests…</p>
-                        )}
-                        {pool.length === 0 && !testTemplatesLoading && (
-                          <p className="mbHint">
-                            No test batteries yet. Create one in the Tests tab.
-                          </p>
-                        )}
-                        {pool.length > 0 && shown.length === 0 && (
-                          <p className="mbHint">
-                            Nothing matches “{libPickSearch.trim()}”.
-                          </p>
-                        )}
-                        {shown.map((test) => (
-                          <button
-                            key={test.testTemplateId}
-                            type="button"
-                            className="libPickCard"
-                            onClick={() => insertTestFromLibrary(test)}
-                          >
-                            <span className="libPickCardIcon">
-                              <Activity size={19} />
-                            </span>
-                            <span className="libPickCardInfo">
-                              <strong>{test.name}</strong>
-                              <small>
-                                {[
-                                  test.category,
-                                  `${test.items.length} item${
-                                    test.items.length === 1 ? "" : "s"
-                                  }`,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </small>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  );
-                })()}
+              {libPickMode === "tests" && (
+                <CalendarTestPicker library={individualTests} batteries={savedTestTemplates}
+                  query={libPickSearch} onQuery={setLibPickSearch}
+                  loading={testLibraryLoading || testTemplatesLoading} busy={Boolean(libPickLoadingId)}
+                  onChoose={test => void insertTestFromLibrary(test)} />
+              )}
 
               {(libPickMode === "sessions" || libPickMode === "programs") &&
                 (() => {
@@ -21040,7 +20929,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
               <button
                 type="button"
                 className="outlineButton"
-                onClick={() => setLibPickTarget(null)}
+                onClick={() => { if (!libPickLoadingId) setLibPickTarget(null); }}
               >
                 Close
               </button>
@@ -22589,7 +22478,7 @@ function App({ onReady, bootVisible = true }: { onReady?: () => void; bootVisibl
             loadProgramSessionsForAssignment={loadProgramSessionsForAssignment}
             programs={programs}
             savedFormTemplates={savedFormTemplates}
-            savedTestTemplates={savedTestTemplates}
+            savedTestTemplates={selectableTests}
             selectedAssignProgramId={selectedAssignProgramId}
             selectedClient={selectedClient}
             setAssignStartDate={setAssignStartDate}

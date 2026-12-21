@@ -6,11 +6,14 @@
 // Columns the Feishu tables have but Postgres doesn't (Status, Created At on
 // templates) behave like missing Feishu columns did: writes drop them
 // silently (buildFields semantics), reads return "".
+import { createHash } from "node:crypto";
+import { librarySnapshotPrefix, libraryTestItem } from "../../../src/libraryTestItem.ts";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../client.ts";
 import { queueTranslations, translationPatch } from "../contentTranslations.ts";
 import {
   testTemplates,
+  testLibrary,
   testItems,
   testResults,
   assignedTests,
@@ -125,6 +128,28 @@ function itemRows(testTemplateId: string, items: unknown) {
       ? String(item.testingMetricType)
       : null,
   }));
+}
+
+// Assignments and program days reference real templates. Freeze one copy per
+// library revision so reusing a test never rewrites a previous athlete's task.
+export async function prepareLibraryTest(id: string): Promise<TestTemplatesOpResult> {
+  const [test] = await db.select().from(testLibrary).where(eq(testLibrary.testId, id));
+  if (!test?.name || test.status === "Archived") {
+    return { status: 404, body: { error: "This library test is no longer available." } };
+  }
+  const item = libraryTestItem({ ...test, testName: test.name, testNameCn: test.nameCn });
+  const revision = createHash("sha256").update(JSON.stringify([item, test.category])).digest("hex").slice(0, 20);
+  const testTemplateId = librarySnapshotPrefix + id + "-" + revision;
+  await db.transaction(async tx => {
+    const created = await tx.insert(testTemplates).values({
+      testTemplateId, name: test.name, nameCn: test.nameCn, category: test.category,
+    }).onConflictDoNothing().returning({ id: testTemplates.testTemplateId });
+    if (created.length) {
+      const [row] = itemRows(testTemplateId, [item]);
+      await tx.insert(testItems).values({ ...row, testItemId: "TI-" + testTemplateId });
+    }
+  });
+  return { status: 200, body: { success: true, testTemplateId } };
 }
 
 export async function createTestTemplate(
